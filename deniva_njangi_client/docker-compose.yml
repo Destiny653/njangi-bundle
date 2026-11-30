@@ -1,0 +1,110 @@
+services:
+  traefik:
+    image: traefik:v3.0
+    container_name: traefik
+    command:
+      # Use the recommended dynamic configuration for API access
+      - "--api.dashboard=true"
+      # Providers
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.docker.network=njangi_network" # Explicitly define the network for provider
+      # Entrypoints
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      # HTTP to HTTPS redirection (can also be done via a middleware and labels, but this works)
+      - "--entrypoints.web.http.redirections.entryPoint.to=websecure"
+      - "--entrypoints.web.http.redirections.entryPoint.scheme=https"
+      # Certificates Resolvers
+      - "--certificatesresolvers.myresolver.acme.tlschallenge=true"
+      - "--certificatesresolvers.myresolver.acme.email=${ACME_EMAIL}"
+      - "--certificatesresolvers.myresolver.acme.storage=/letsencrypt/acme.json"
+      # Logging (INFO is good practice)
+      - "--log.level=INFO"
+    ports:
+      - "80:80"
+      - "443:443"
+      # Map 8080 to 8080 on the host to access the Traefik dashboard
+      - "8080:8080"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro" # Add read-only permission for security
+      - "traefik_certs:/letsencrypt"
+    networks:
+      - njangi_network
+    restart: always
+
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    # It's better to avoid exposing database ports publicly; services on the same Docker network can connect
+    # ports:
+    #   - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - njangi_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: always
+
+  backend:
+    image: ${BACKEND_IMAGE:-ghcr.io/instanvi/instanvi-njangi-backend:latest}
+    env_file: .env
+    environment:
+      # Ensure the database host is the service name 'postgres'
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - PORT=${BACKEND_PORT}
+    command: sh -c "npm run db:push && npm run start:prod"
+    networks:
+      - njangi_network
+    volumes:
+      - ./back_end/uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    labels:
+      - "traefik.enable=true"
+      # Add explicit entrypoints to labels for clarity (optional, but good practice)
+      - "traefik.http.routers.backend.entrypoints=websecure"
+      - "traefik.http.routers.backend.rule=Host(`api.${DOMAIN}`) && (PathPrefix(`/api`) || PathPrefix(`/docs`) || PathPrefix(`/uploads`))"
+      - "traefik.http.routers.backend.tls.certresolver=myresolver"
+      - "traefik.http.routers.backend.priority=20"
+      - "traefik.http.services.backend.loadbalancer.server.port=${BACKEND_PORT}"
+      # Remove the explicit "traefik.docker.network" label here; Traefik can infer it correctly or use the global provider setting
+    restart: always
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+    image: ${FRONTEND_IMAGE:-ghcr.io/instanvi/instanvi-njangi-frontend:latest}
+    env_file: .env
+    networks:
+      - njangi_network
+    depends_on:
+      - backend
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.frontend.rule=Host(`${DOMAIN}`)"
+      - "traefik.http.routers.frontend.entrypoints=websecure"
+      - "traefik.http.routers.frontend.tls.certresolver=myresolver"
+      - "traefik.http.routers.frontend.priority=10"
+      - "traefik.http.services.frontend.loadbalancer.server.port=3000"
+      - "traefik.docker.network=njangi_network"
+    restart: always
+
+volumes:
+  postgres_data:
+  traefik_certs:
+
+networks:
+  njangi_network:
+    name: njangi_network
