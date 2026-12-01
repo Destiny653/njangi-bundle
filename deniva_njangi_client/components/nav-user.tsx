@@ -5,7 +5,6 @@ import {
   Bell,
   CaretUpDown,
   SignOut,
-  Sparkle,
   Gear,
 } from '@phosphor-icons/react';
 
@@ -26,7 +25,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 
-import { removeAuthToken } from '@/services/auth';
+import { decodeTokenMeta, removeAuthToken } from '@/services/auth';
 import { useRouter } from 'next/navigation';
 
 export function NavUser({
@@ -40,10 +39,19 @@ export function NavUser({
 }) {
   const { isMobile } = useSidebar();
   const router = useRouter();
+  const tokenMeta = decodeTokenMeta();
+
+  const initials = user.name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('') || 'AF';
 
   const handleLogout = () => {
+    const type = tokenMeta?.type;
     removeAuthToken();
-    router.push('/org/login');
+    router.push(type === 'member' ? '/login' : '/org/login');
   };
 
   return (
@@ -57,7 +65,7 @@ export function NavUser({
             >
               <Avatar className="h-8 w-8 rounded-lg">
                 <AvatarImage src={user.avatar} alt={user.name} />
-                <AvatarFallback className="rounded-lg">CN</AvatarFallback>
+                <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
               </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{user.name}</span>
@@ -76,7 +84,9 @@ export function NavUser({
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                 <Avatar className="h-8 w-8 rounded-lg">
                   <AvatarImage src={user.avatar} alt={user.name} />
-                  <AvatarFallback className="rounded-lg">CN</AvatarFallback>
+                  <AvatarFallback className="rounded-lg">
+                    {initials}
+                  </AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">{user.name}</span>
@@ -86,25 +96,23 @@ export function NavUser({
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem>
-                <Sparkle />
-                Upgrade to Pro
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem>
-                <SealCheck />
-                Account
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => router.push('/app/settings')}>
-                <Gear />
-                Settings
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <Bell />
-                Notifications
-              </DropdownMenuItem>
+              {tokenMeta?.type !== 'member' ? (
+                <>
+                  <DropdownMenuItem onClick={() => router.push('/app/settings')}>
+                    <Gear />
+                    Organization Settings
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => router.push('/app/activity')}>
+                    <Bell />
+                    Activity Log
+                  </DropdownMenuItem>
+                </>
+              ) : (
+                <DropdownMenuItem onClick={() => router.push('/portal')}>
+                  <SealCheck />
+                  Switch Organization
+                </DropdownMenuItem>
+              )}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout}>

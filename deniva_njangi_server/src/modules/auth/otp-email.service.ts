@@ -8,17 +8,24 @@ import * as nodemailer from 'nodemailer';
 @Injectable()
 export class OtpEmailService {
   private readonly logger = new Logger(OtpEmailService.name);
-  async send(email: string, code: string, accountType: string): Promise<void> {
+
+  async send(
+    email: string,
+    code: string,
+    accountType: string,
+    isDemoAccount = false,
+  ): Promise<void> {
     const host = process.env.SMTP_HOST;
     const from = process.env.SMTP_FROM;
     const port = Number(process.env.SMTP_PORT || 587);
     const user = process.env.SMTP_USER;
     const password = process.env.SMTP_PASSWORD;
+    const demoMode = process.env.DEMO_MODE === 'true';
 
     if (!host || !from) {
-      if (process.env.NODE_ENV !== 'production') {
+      if (process.env.NODE_ENV !== 'production' || (demoMode && isDemoAccount)) {
         this.logger.warn(
-          `SMTP is not configured. Development OTP for ${accountType}: ${code}`,
+          `SMTP not configured. OTP generated for ${accountType} (${email}).`,
         );
         return;
       }

@@ -9,6 +9,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -24,48 +25,58 @@ import {
   UpdateMemberStatusDto,
 } from './dto/member.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { TenantPermissionGuard } from '../auth/guards/tenant-permission.guard';
+import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { PERMISSIONS } from '../auth/rbac';
 import { GetOrgId } from '../auth/decorators/auth.decorator';
 
 @ApiTags('MEMBERS')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, TenantPermissionGuard)
 @Controller('members')
 export class MemberController {
   constructor(private readonly memberService: MemberService) {}
 
   @Post()
+  @RequirePermissions(PERMISSIONS.MEMBERS_MANAGE)
   @ApiOperation({ summary: 'Add a new member to the organization' })
   @ApiResponse({ status: 201, description: 'Member successfully added' })
-  @ApiResponse({ status: 409, description: 'User is already a member' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
   create(@GetOrgId() orgId: string, @Body() createMemberDto: CreateMemberDto) {
     return this.memberService.create(orgId, createMemberDto);
   }
 
   @Get()
+  @RequirePermissions(PERMISSIONS.MEMBERS_READ)
   @ApiOperation({ summary: 'Get all members of the organization' })
-  @ApiResponse({
-    status: 200,
-    description: 'List of members retrieved successfully',
-  })
   findAll(@GetOrgId() orgId: string) {
     return this.memberService.findAll(orgId);
   }
 
+  @Get(':id/profile')
+  @RequirePermissions(PERMISSIONS.MEMBERS_READ)
+  @ApiOperation({ summary: 'Get complete financial profile for a member' })
+  getProfile(
+    @Param('id', ParseUUIDPipe) id: string,
+    @GetOrgId() orgId: string,
+  ) {
+    return this.memberService.getFinancialProfile(id, orgId);
+  }
+
   @Get(':id')
+  @RequirePermissions(PERMISSIONS.MEMBERS_READ)
   @ApiOperation({ summary: 'Get a specific member by ID' })
-  @ApiResponse({ status: 200, description: 'Member retrieved successfully' })
-  @ApiResponse({ status: 404, description: 'Member not found' })
-  findOne(@Param('id') id: string, @GetOrgId() orgId: string) {
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @GetOrgId() orgId: string,
+  ) {
     return this.memberService.findOne(id, orgId);
   }
 
   @Patch(':id')
+  @RequirePermissions(PERMISSIONS.MEMBERS_MANAGE)
   @ApiOperation({ summary: 'Update member details' })
-  @ApiResponse({ status: 200, description: 'Member updated successfully' })
-  @ApiResponse({ status: 404, description: 'Member not found' })
   update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @GetOrgId() orgId: string,
     @Body() updateMemberDto: UpdateMemberDto,
   ) {
@@ -73,23 +84,27 @@ export class MemberController {
   }
 
   @Patch(':id/permissions')
+  @RequirePermissions(PERMISSIONS.SETTINGS_MANAGE)
   @ApiOperation({ summary: 'Update member permissions/role' })
-  @ApiResponse({ status: 200, description: 'Permissions updated successfully' })
-  @ApiResponse({ status: 404, description: 'Member not found' })
   updatePermissions(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @GetOrgId() orgId: string,
     @Body() dto: UpdateMemberPermissionsDto,
   ) {
-    return this.memberService.updatePermissions(id, orgId, dto.role);
+    return this.memberService.updatePermissions(
+      id,
+      orgId,
+      dto.role,
+      dto.permissions,
+      dto.approvalLimit,
+    );
   }
 
   @Patch(':id/status')
+  @RequirePermissions(PERMISSIONS.MEMBERS_MANAGE)
   @ApiOperation({ summary: 'Update member status' })
-  @ApiResponse({ status: 200, description: 'Status updated successfully' })
-  @ApiResponse({ status: 404, description: 'Member not found' })
   updateStatus(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @GetOrgId() orgId: string,
     @Body() dto: UpdateMemberStatusDto,
   ) {
@@ -97,11 +112,13 @@ export class MemberController {
   }
 
   @Delete(':id')
+  @RequirePermissions(PERMISSIONS.MEMBERS_MANAGE)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Remove a member from the organization' })
-  @ApiResponse({ status: 200, description: 'Member removed successfully' })
-  @ApiResponse({ status: 404, description: 'Member not found' })
-  remove(@Param('id') id: string, @GetOrgId() orgId: string) {
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @GetOrgId() orgId: string,
+  ) {
     return this.memberService.remove(id, orgId);
   }
 }

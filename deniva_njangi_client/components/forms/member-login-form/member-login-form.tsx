@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { LoginSchema, LoginFormValues } from '@/lib/schemas/index.schema';
@@ -24,8 +24,21 @@ import {
 } from '@/components/ui/card';
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
+import { DemoAccessCard } from '@/components/auth/demo-access-card';
 
-export function MemberLoginForm() {
+export interface MemberLoginPrefill {
+  identifier: string;
+  passcode: string;
+  nonce: number;
+}
+
+export function MemberLoginForm({
+  showDemoCard = true,
+  prefill,
+}: {
+  showDemoCard?: boolean;
+  prefill?: MemberLoginPrefill | null;
+}) {
   const { useMemberLogin } = useAuth();
   const loginMutation = useMemberLogin();
   const [showPasscode, setShowPasscode] = useState(false);
@@ -37,6 +50,13 @@ export function MemberLoginForm() {
       passcode: '',
     },
   });
+
+  useEffect(() => {
+    if (prefill) {
+      form.setValue('identifier', prefill.identifier);
+      form.setValue('passcode', prefill.passcode);
+    }
+  }, [form, prefill]);
 
   const onSubmit = (values: LoginFormValues) => {
     loginMutation.mutate(values);
@@ -99,6 +119,7 @@ export function MemberLoginForm() {
                           type="button"
                           onClick={() => setShowPasscode(!showPasscode)}
                           className="absolute top-1/2 right-3 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+                          aria-label={showPasscode ? 'Hide password' : 'Show password'}
                         >
                           {showPasscode ? (
                             <EyeOff className="h-4 w-4" />
@@ -137,6 +158,16 @@ export function MemberLoginForm() {
             </div>
           </form>
         </Form>
+
+        {showDemoCard && (
+          <DemoAccessCard
+            currentContext="member"
+            onFillCredentials={(acc) => {
+              form.setValue('identifier', acc.email);
+              form.setValue('passcode', acc.password);
+            }}
+          />
+        )}
       </CardContent>
     </Card>
   );

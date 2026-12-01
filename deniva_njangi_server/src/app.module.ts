@@ -17,6 +17,14 @@ import { SessionModule } from './modules/session/session.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { DisbursementModule } from './modules/disbursement/disbursement.module';
 import { LoanModule } from './modules/loan/loan.module';
+import { AccountingModule } from './modules/accounting/accounting.module';
+import { ActivityModule } from './modules/activity/activity.module';
+import { DocumentModule } from './modules/document/document.module';
+import { SavingsModule } from './modules/savings/savings.module';
+import { NjangiModule } from './modules/njangi/njangi.module';
+import { ApprovalModule } from './modules/approval/approval.module';
+import { AutomationModule } from './modules/automation/automation.module';
+import { PlatformModule } from './modules/platform/platform.module';
 import { LoggerMiddleware } from './common/middleware/logger.middleware';
 
 @Module({
@@ -25,17 +33,25 @@ import { LoggerMiddleware } from './common/middleware/logger.middleware';
       isGlobal: true,
     }),
     DatabaseModule,
+    AccountingModule,
+    ActivityModule,
+    DocumentModule,
+    NotificationModule,
     OrganisationModule,
     MemberModule,
     FundModule,
     TransactionModule,
-    NotificationModule,
+    SavingsModule,
+    NjangiModule,
+    LoanModule,
+    ApprovalModule,
+    AutomationModule,
     ReportModule,
     UserModule,
     SessionModule,
     AuthModule,
     DisbursementModule,
-    LoanModule,
+    PlatformModule,
   ],
 })
 export class AppModule implements NestModule {

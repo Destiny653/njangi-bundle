@@ -5,6 +5,7 @@ import {
   Inject,
   InternalServerErrorException,
   Logger,
+  NotFoundException,
 } from '@nestjs/common';
 import { OrganisationRepository } from './organisation.repository';
 import { AuthOrganisationDto } from './dto/auth-organisation.dto';
@@ -16,7 +17,7 @@ import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '../../core/db/schemas';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import { addWeeks, addMonths } from 'date-fns';
-import * as bcrypt from 'bcrypt';
+import * as bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 
 @Injectable()
@@ -30,6 +31,12 @@ export class OrganisationService {
     @Inject(DRIZZLE_PROVIDER)
     private readonly db: NodePgDatabase<typeof schema>,
   ) {}
+
+  sanitizeOrg(org: typeof schema.organisations.$inferSelect) {
+    // Strip sensitive secrets & passcodes before returning to any API caller
+    const { passcode: _p, apiSecret: _s, ...safe } = org;
+    return safe;
+  }
 
   async onboard(createDto: CreateOrganisationDto) {
     try {
@@ -56,7 +63,7 @@ export class OrganisationService {
         );
 
         const existingEmailUser = await this.userRepository.findByEmail(
-          createDto.founderEmail,
+          createDto.founderEmail.trim().toLowerCase(),
         );
         if (existingEmailUser && existingEmailUser.id !== user?.id) {
           throw new ConflictException('Founder email is already in use');
@@ -72,6 +79,7 @@ export class OrganisationService {
               code: userCode,
               phone: createDto.founderPhone,
               email: createDto.founderEmail.trim().toLowerCase(),
+              password: hashedPasscode,
               isVerified: false,
             })
             .returning();
@@ -106,6 +114,13 @@ export class OrganisationService {
               allowKyc: createDto.allowKyc,
               requireApproval: createDto.requireApproval,
               maxMembers: createDto.maxMembers,
+              emailNotifications: true,
+              smsNotifications: false,
+              inAppNotifications: true,
+              paymentMethods: {
+                mobile_money: { enabled: true, paymentLink: '' },
+                physical_cash: { enabled: true },
+              },
             },
             createdBy: user.id,
           })
@@ -114,7 +129,8 @@ export class OrganisationService {
         await tx.insert(schema.members).values({
           userId: user.id,
           organisationId: org.id,
-          role: 'admin',
+          memberCode: 'MEM-001',
+          role: 'owner',
           status: 'active',
         });
 
@@ -151,7 +167,6 @@ export class OrganisationService {
             currentSessionDate.getDate() + daysUntilTarget,
           );
 
-          // Generate 12 sessions
           for (let i = 0; i < 12; i++) {
             let code: string;
             do {
@@ -174,6 +189,7 @@ export class OrganisationService {
             generatedCodes.add(code);
             sessionsToCreate.push({
               organisationId: org.id,
+              sessionNumber: i + 1,
               code,
               title: `Session ${i + 1}`,
               date: new Date(currentSessionDate),
@@ -196,8 +212,18 @@ export class OrganisationService {
 
         return {
           message: 'Organisation onboarded successfully',
-          organisation: org,
-          admin: user,
+          organisation: this.sanitizeOrg(org),
+          admin: {
+            id: user.id,
+            name: user.name,
+            code: user.code,
+            email: user.email,
+            phone: user.phone,
+            isVerified: user.isVerified,
+            avatarUrl: user.avatarUrl,
+            createdAt: user.createdAt,
+            updatedAt: user.updatedAt,
+          },
         };
       });
     } catch (error) {
@@ -207,11 +233,89 @@ export class OrganisationService {
     }
   }
 
+  async updateMe(
+    orgId: string,
+    payload: {
+      name?: string;
+      description?: string | null;
+      logoUrl?: string | null;
+      category?: string;
+      address?: string;
+      contactEmail?: string;
+      contactPhone?: string;
+      registrationNumber?: string;
+      meetingDay?: string;
+      meetingFrequency?: string;
+      settings?: Record<string, unknown>;
+    },
+    actorUserId?: string,
+  ) {
+    const existing = await this.organisationRepository.findById(orgId);
+    if (!existing) {
+      throw new NotFoundException('Organisation not found');
+    }
+
+    const mergedSettings = payload.settings
+      ? {
+          ...(existing.settings || {}),
+          ...payload.settings,
+        }
+      : existing.settings;
+
+    const [updated] = await this.db
+      .update(schema.organisations)
+      .set({
+        ...(payload.name ? { name: payload.name.trim() } : {}),
+        ...(payload.description !== undefined
+          ? { description: payload.description }
+          : {}),
+        ...(payload.logoUrl !== undefined ? { logoUrl: payload.logoUrl } : {}),
+        ...(payload.category ? { category: payload.category } : {}),
+        ...(payload.address !== undefined ? { address: payload.address } : {}),
+        ...(payload.contactEmail !== undefined
+          ? { contactEmail: payload.contactEmail }
+          : {}),
+        ...(payload.contactPhone !== undefined
+          ? { contactPhone: payload.contactPhone }
+          : {}),
+        ...(payload.registrationNumber !== undefined
+          ? { registrationNumber: payload.registrationNumber }
+          : {}),
+        ...(payload.meetingDay ? { meetingDay: payload.meetingDay } : {}),
+        ...(payload.meetingFrequency
+          ? { meetingFrequency: payload.meetingFrequency }
+          : {}),
+        settings: mergedSettings,
+        policyVersion: (existing.policyVersion || 1) + (payload.settings ? 1 : 0),
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.organisations.id, orgId))
+      .returning();
+
+    await this.db.insert(schema.activityLogs).values({
+      organisationId: orgId,
+      actorUserId: actorUserId || null,
+      actorName: 'Organization Admin',
+      eventType: 'organisation.settings_updated',
+      entityType: 'organisation',
+      entityId: orgId,
+      summary: `Updated organization configuration (policy v${updated.policyVersion})`,
+      details: { updatedFields: Object.keys(payload) },
+      isDemo: Boolean(existing.isDemo),
+    });
+
+    return this.sanitizeOrg(updated);
+  }
+
   async findAll(paginationDto: PaginationDto) {
     try {
       const page = paginationDto.page ?? 1;
       const limit = paginationDto.limit ?? 10;
-      return await this.organisationRepository.findPaginated(page, limit);
+      const res = await this.organisationRepository.findPaginated(page, limit);
+      return {
+        ...res,
+        data: res.data.map((o) => this.sanitizeOrg(o)),
+      };
     } catch (error) {
       this.logger.error(
         `Error finding organisations: ${error.message}`,
@@ -223,7 +327,8 @@ export class OrganisationService {
 
   async findBySlug(slug: string) {
     try {
-      return await this.organisationRepository.findBySlug(slug);
+      const org = await this.organisationRepository.findBySlug(slug);
+      return org ? this.sanitizeOrg(org) : null;
     } catch (error) {
       this.logger.error(
         `Error finding organisation by slug: ${error.message}`,
@@ -239,7 +344,7 @@ export class OrganisationService {
       if (!org) {
         throw new UnauthorizedException('Organisation not found');
       }
-      return org;
+      return this.sanitizeOrg(org);
     } catch (error) {
       this.logger.error(
         `Error finding organisation by ID: ${error.message}`,

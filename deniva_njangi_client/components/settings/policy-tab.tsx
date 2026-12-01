@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { UpdateOrgFormValues } from '@/lib/schemas/index.schema';
 
@@ -86,6 +87,65 @@ export function PolicySettingsTab() {
             )}
           />
         </FormControl>
+      </div>
+
+      <div className="flex flex-row items-center justify-between rounded-lg border p-4">
+        <div className="space-y-0.5">
+          <FormLabel className="text-base">Maker-Checker Governance</FormLabel>
+          <FormDescription>
+            Route member withdrawals and sensitive adjustments into the Approvals queue.
+          </FormDescription>
+        </div>
+        <FormControl>
+          <FormField
+            control={form.control}
+            name="settings.makerChecker"
+            render={({ field }) => (
+              <Switch
+                checked={field.value ?? true}
+                onCheckedChange={field.onChange}
+              />
+            )}
+          />
+        </FormControl>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <FormField
+          control={form.control}
+          name="settings.latePenaltyPercent"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Default Late Penalty (%)</FormLabel>
+              <FormControl>
+                <Input
+                  type="number"
+                  step="0.1"
+                  value={field.value ?? 2}
+                  onChange={(e) => field.onChange(Number(e.target.value))}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="settings.gracePeriodDays"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Grace Period (Days)</FormLabel>
+              <FormControl>
+                <Input
+                  type="number"
+                  value={field.value ?? 3}
+                  onChange={(e) => field.onChange(Number(e.target.value))}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
       </div>
     </div>
   );

@@ -15,10 +15,53 @@ export class MemberRepository extends BaseRepository<
   }
 
   async findByOrganisation(organisationId: string) {
-    return this.db
-      .select()
+    const rows = await this.db
+      .select({
+        member: schema.members,
+        user: {
+          id: schema.users.id,
+          name: schema.users.name,
+          code: schema.users.code,
+          email: schema.users.email,
+          phone: schema.users.phone,
+          avatarUrl: schema.users.avatarUrl,
+          isVerified: schema.users.isVerified,
+        },
+      })
       .from(schema.members)
+      .innerJoin(schema.users, eq(schema.members.userId, schema.users.id))
       .where(eq(schema.members.organisationId, organisationId));
+
+    return rows.map((r) => ({
+      ...r.member,
+      user: r.user,
+    }));
+  }
+
+  async findByIdWithUser(id: string) {
+    const rows = await this.db
+      .select({
+        member: schema.members,
+        user: {
+          id: schema.users.id,
+          name: schema.users.name,
+          code: schema.users.code,
+          email: schema.users.email,
+          phone: schema.users.phone,
+          avatarUrl: schema.users.avatarUrl,
+          isVerified: schema.users.isVerified,
+        },
+      })
+      .from(schema.members)
+      .innerJoin(schema.users, eq(schema.members.userId, schema.users.id))
+      .where(eq(schema.members.id, id))
+      .limit(1);
+
+    if (!rows[0]) return null;
+    return {
+      ...rows[0].member,
+      user: rows[0].user,
+    };
   }
 
   async findMemberInOrganisation(userId: string, organisationId: string) {

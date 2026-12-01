@@ -1,12 +1,16 @@
 import { useMutation } from '@tanstack/react-query';
 import {
+  clearDemoOtpHint,
   memberLogin,
   memberVerify,
   orgLogin,
   orgVerification,
+  platformLogin,
   setAuthToken,
+  setDemoOtpHint,
   setOfficialMeta,
   setOrgMeta,
+  setPlatformMeta,
 } from '@/services/auth';
 import {
   LoginFormValues,
@@ -18,23 +22,39 @@ import { toast } from 'sonner';
 import { AxiosError } from 'axios';
 import { useRouter } from 'next/navigation';
 
-import { useOrg } from '@/contexts/org-context';
-
 export const useAuth = () => {
   const router = useRouter();
-  let orgContext: ReturnType<typeof useOrg> | undefined;
-  try {
-    // eslint-disable-next-line
-    orgContext = useOrg();
-  } catch {
-    // Ignore error if used outside provider
-  }
+
+  const usePlatformLogin = () =>
+    useMutation({
+      mutationFn: (values: { email: string; password: string }) =>
+        platformLogin(values),
+      onSuccess: (data) => {
+        setAuthToken(data.access_token);
+        setPlatformMeta(data.user);
+        toast.success(`Signed in as ${data.user.name}`);
+        router.push('/platform');
+      },
+      onError: (error: AxiosError<{ message: string }>) => {
+        toast.error(
+          error?.response?.data?.message || 'Platform login failed',
+        );
+      },
+    });
 
   const useMemberLogin = () =>
     useMutation({
       mutationFn: (values: LoginFormValues) => memberLogin(values),
       onSuccess: (data, variables) => {
-        toast.success('OTP generated! Please check your identifier.');
+        if (data?.demoMode && data?.demoOtp) {
+          setDemoOtpHint(variables.identifier, data.demoOtp);
+          toast.success(
+            `Verification code sent (Demo OTP: ${data.demoOtp})`,
+          );
+        } else {
+          clearDemoOtpHint();
+          toast.success('OTP generated! Please check your email or phone.');
+        }
         const encodedIdentifier = encodeURIComponent(variables.identifier);
         router.push(`/verify?identifier=${encodedIdentifier}`);
       },
@@ -48,6 +68,7 @@ export const useAuth = () => {
       mutationFn: (values: MemberVerificationFormValues) =>
         memberVerify(values),
       onSuccess: (data) => {
+        clearDemoOtpHint();
         setAuthToken(data.access_token);
         toast.success(`Welcome back, ${data.user.name}`);
         router.push('/portal');
@@ -60,8 +81,18 @@ export const useAuth = () => {
   const useOrgLogin = () =>
     useMutation({
       mutationFn: (values: OrgLoginFormValues) => orgLogin(values),
-      onSuccess: () => {
-        toast.success('Verification code sent to the organization admin email.');
+      onSuccess: (data, variables) => {
+        if (data?.demoMode && data?.demoOtp) {
+          setDemoOtpHint(variables.slug, data.demoOtp);
+          toast.success(
+            `Verification code ready (Demo OTP: ${data.demoOtp})`,
+          );
+        } else {
+          clearDemoOtpHint();
+          toast.success(
+            'Verification code sent to the organization admin email.',
+          );
+        }
       },
       onError: (error: AxiosError<{ message: string }>) => {
         toast.error(error?.response?.data?.message || 'Login failed');
@@ -73,6 +104,7 @@ export const useAuth = () => {
       mutationFn: (values: OrgVerificationFormValues) =>
         orgVerification(values),
       onSuccess: (data) => {
+        clearDemoOtpHint();
         setAuthToken(data.access_token);
         setOrgMeta(data.organisation);
         setOfficialMeta(data.official);
@@ -86,6 +118,7 @@ export const useAuth = () => {
     });
 
   return {
+    usePlatformLogin,
     useMemberLogin,
     useMemberVerify,
     useOrgLogin,

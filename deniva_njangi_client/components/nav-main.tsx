@@ -32,8 +32,12 @@ export function NavMain({
       <SidebarMenu>
         {items.map((item) => {
           const isActive =
-            pathname === item.url ||
-            (item.url !== '/app' && pathname.startsWith(item.url));
+            item.isActive !== undefined
+              ? item.isActive
+              : pathname === item.url ||
+                (item.url !== '/app' &&
+                  !item.url.includes('?') &&
+                  pathname.startsWith(item.url));
 
           return (
             <SidebarMenuItem key={item.title}>

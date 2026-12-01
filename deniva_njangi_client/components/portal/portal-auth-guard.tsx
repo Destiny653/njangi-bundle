@@ -15,7 +15,7 @@ export function PortalAuthGuard({ children }: { children: React.ReactNode }) {
     if (!isLoading) {
       const token = getAuthToken();
       if (!token || isError || !user) {
-        router.push('/org/login'); // Or a member-specific login if applicable
+        router.push('/login');
       }
     }
   }, [isLoading, user, isError, router]);

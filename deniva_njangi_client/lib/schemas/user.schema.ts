@@ -55,6 +55,8 @@ export type OrgVerificationFormValues = z.infer<typeof OrgVerificationSchema>;
 // Auth Response Types
 export interface MemberLoginResponse {
   message: string;
+  demoMode?: boolean;
+  demoOtp?: string;
 }
 
 export interface MemberVerifyResponse {
@@ -64,11 +66,14 @@ export interface MemberVerifyResponse {
     name: string;
     email: string;
     phone?: string;
+    isDemo?: boolean;
   };
 }
 
 export interface OrgLoginResponse {
   message: string;
+  demoMode?: boolean;
+  demoOtp?: string;
 }
 
 export interface OrgVerifyResponse {
@@ -77,12 +82,25 @@ export interface OrgVerifyResponse {
     id: string;
     name: string;
     slug: string;
+    isDemo?: boolean;
   };
   official: {
     id: string;
     name: string;
     phone: string;
+    email?: string;
     memberId: string;
     role: string;
+  };
+}
+
+export interface PlatformLoginResponse {
+  access_token: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    platformRole: string;
+    isDemo?: boolean;
   };
 }

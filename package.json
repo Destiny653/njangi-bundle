@@ -1,0 +1,20 @@
+{
+  "name": "njangi-bundle",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "deniva_njangi_client",
+    "deniva_njangi_server"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=deniva_njangi_client",
+    "build": "npm run build --workspace=deniva_njangi_client",
+    "start": "npm run start --workspace=deniva_njangi_client",
+    "lint": "npm run lint --workspace=deniva_njangi_client",
+    "type-check": "npm run type-check --workspace=deniva_njangi_client",
+    "server:build": "npm run build --workspace=aflofi_njangi",
+    "db:push": "npm run db:push --workspace=aflofi_njangi",
+    "seed:demo": "npm run seed:demo --workspace=aflofi_njangi",
+    "seed:demo:reset": "npm run seed:demo:reset --workspace=aflofi_njangi"
+  }
+}

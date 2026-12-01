@@ -18,13 +18,30 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       return {
         orgId: payload.orgId,
         slug: payload.slug,
+        userId: payload.sub,
+        memberId: payload.memberId,
+        role: payload.role || 'owner',
+        isDemo: Boolean(payload.isDemo),
         type: 'org',
+      };
+    }
+
+    if (payload.type === 'platform') {
+      return {
+        userId: payload.sub,
+        sub: payload.sub,
+        email: payload.email,
+        platformRole: payload.platformRole,
+        isDemo: Boolean(payload.isDemo),
+        type: 'platform',
       };
     }
 
     return {
       userId: payload.sub,
+      sub: payload.sub,
       email: payload.email,
+      isDemo: Boolean(payload.isDemo),
       type: 'member',
     };
   }

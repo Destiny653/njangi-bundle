@@ -4,6 +4,7 @@ import {
   InternalServerErrorException,
   HttpException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { SessionRepository } from './session.repository';
 import { OrganisationRepository } from '../organisation/organisation.repository';
@@ -24,16 +25,23 @@ export class SessionService {
     private readonly disbursementService: DisbursementService,
   ) {}
 
+  private async ensureTenantSession(id: string, orgId?: string) {
+    const session = await this.sessionRepository.findById(id);
+    if (!session) throw new NotFoundException('Session not found');
+    if (orgId && session.organisationId !== orgId) {
+      throw new ForbiddenException('Session does not belong to this organisation');
+    }
+    return session;
+  }
+
   async generateCycle(organisationId: string, startDate: string) {
     try {
-      // 1. Get Organisation to check frequency
       const organisation =
         await this.organisationRepository.findById(organisationId);
       if (!organisation) {
         throw new NotFoundException('Organisation not found');
       }
 
-      // 2. Get all active members
       const members =
         await this.memberRepository.findByOrganisation(organisationId);
       if (members.length === 0) {
@@ -49,6 +57,7 @@ export class SessionService {
       for (let i = 0; i < members.length; i++) {
         sessions.push({
           organisationId,
+          sessionNumber: i + 1,
           title: `Session ${i + 1}`,
           date: new Date(currentDate),
           status: 'scheduled',
@@ -64,7 +73,6 @@ export class SessionService {
         }
       }
 
-      // 4. Save to DB
       return await this.sessionRepository.createMany(sessions);
     } catch (error) {
       if (error instanceof HttpException) {
@@ -85,13 +93,9 @@ export class SessionService {
     }
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, orgId?: string) {
     try {
-      const session = await this.sessionRepository.findById(id);
-      if (!session) {
-        throw new NotFoundException('Session not found');
-      }
-
+      const session = await this.ensureTenantSession(id, orgId);
       const contributions = await this.transactionRepository.findBySession(id);
 
       return {
@@ -106,35 +110,45 @@ export class SessionService {
     }
   }
 
-  async update(id: string, data: any) {
+  async update(id: string, data: any, orgId?: string) {
     try {
-      return await this.sessionRepository.update(id, data);
+      await this.ensureTenantSession(id, orgId);
+      const { organisationId: _ignored, id: _ignoredId, ...safeData } = data;
+      return await this.sessionRepository.update(id, {
+        ...safeData,
+        updatedAt: new Date(),
+      });
     } catch (error) {
+      if (error instanceof HttpException) throw error;
       throw new InternalServerErrorException(error.message);
     }
   }
 
-  async remove(id: string) {
+  async remove(id: string, orgId?: string) {
     try {
+      await this.ensureTenantSession(id, orgId);
       return await this.sessionRepository.remove(id);
     } catch (error) {
+      if (error instanceof HttpException) throw error;
       throw new InternalServerErrorException(error.message);
     }
   }
-  async assignBeneficiary(sessionId: string, data: AssignBeneficiaryDto) {
-    try {
-      const session = await this.sessionRepository.findById(sessionId);
-      if (!session) {
-        throw new NotFoundException('Session not found');
-      }
 
+  async assignBeneficiary(
+    sessionId: string,
+    data: AssignBeneficiaryDto,
+    orgId?: string,
+  ) {
+    try {
+      const session = await this.ensureTenantSession(sessionId, orgId);
       const member = await this.memberRepository.findById(data.beneficiaryId);
-      if (!member) {
-        throw new NotFoundException('Member not found');
+      if (!member || member.organisationId !== session.organisationId) {
+        throw new NotFoundException('Member not found in organisation');
       }
 
       await this.sessionRepository.update(sessionId, {
         beneficiaryId: data.beneficiaryId,
+        updatedAt: new Date(),
       });
 
       let estimatedPayout = 0;
@@ -142,6 +156,7 @@ export class SessionService {
         estimatedPayout = await this.disbursementService.calculate(
           data.ruleId,
           data.beneficiaryId,
+          session.organisationId,
         );
       }
 
@@ -158,38 +173,36 @@ export class SessionService {
     }
   }
 
-  async startSession(id: string) {
-    const session = await this.sessionRepository.findById(id);
-    if (!session) throw new NotFoundException('Session not found');
-
+  async startSession(id: string, orgId?: string) {
+    const session = await this.ensureTenantSession(id, orgId);
     if (session.status !== 'scheduled') {
       throw new BadRequestException('Only scheduled sessions can be started');
     }
-
-    return await this.sessionRepository.update(id, { status: 'ongoing' });
+    return await this.sessionRepository.update(id, {
+      status: 'ongoing',
+      updatedAt: new Date(),
+    });
   }
 
-  async completeSession(id: string) {
-    const session = await this.sessionRepository.findById(id);
-    if (!session) throw new NotFoundException('Session not found');
-
+  async completeSession(id: string, orgId?: string) {
+    const session = await this.ensureTenantSession(id, orgId);
     if (session.status !== 'ongoing') {
       throw new BadRequestException('Only ongoing sessions can be completed');
     }
-
-    // TODO: Ideally check if payout was done if required
-
-    return await this.sessionRepository.update(id, { status: 'completed' });
+    return await this.sessionRepository.update(id, {
+      status: 'completed',
+      updatedAt: new Date(),
+    });
   }
 
-  async cancelSession(id: string) {
-    const session = await this.sessionRepository.findById(id);
-    if (!session) throw new NotFoundException('Session not found');
-
+  async cancelSession(id: string, orgId?: string) {
+    const session = await this.ensureTenantSession(id, orgId);
     if (session.status === 'completed') {
       throw new BadRequestException('Cannot cancel a completed session');
     }
-
-    return await this.sessionRepository.update(id, { status: 'cancelled' });
+    return await this.sessionRepository.update(id, {
+      status: 'cancelled',
+      updatedAt: new Date(),
+    });
   }
 }

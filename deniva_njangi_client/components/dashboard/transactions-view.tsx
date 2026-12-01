@@ -23,12 +23,14 @@ interface TransactionsViewProps {
   transactions: Transaction[] | { data: Transaction[] }; // Handle potential API response wrapper
   isLoading: boolean;
   customActions: React.ReactNode;
+  onReverseTransaction?: (tx: Transaction) => void;
 }
 
 export function TransactionsView({
   transactions,
   isLoading,
   customActions,
+  onReverseTransaction,
 }: TransactionsViewProps) {
   const { useAllMembers } = useMembers();
   const { data: membersResponse } = useAllMembers(1, 100);
@@ -87,7 +89,9 @@ export function TransactionsView({
         accessorKey: 'type',
         header: 'Type',
         cell: ({ row }) => (
-          <div className="capitalize">{row.getValue('type')}</div>
+          <div className="capitalize">
+            {String(row.getValue('type') || '').replaceAll('_', ' ')}
+          </div>
         ),
       },
       {
@@ -96,7 +100,9 @@ export function TransactionsView({
         cell: ({ row }) => {
           const amount = parseFloat(row.getValue('amount'));
           return (
-            <div className="font-medium">{amount.toLocaleString()} XAF</div>
+            <div className="font-medium tabular-nums">
+              {amount.toLocaleString()} XAF
+            </div>
           );
         },
       },
@@ -110,10 +116,10 @@ export function TransactionsView({
               variant="outline"
               className={`capitalize ${
                 status === 'completed'
-                  ? 'border-green-500 bg-green-50 text-green-500'
-                  : status === 'failed'
-                    ? 'border-red-500 bg-red-50 text-red-500'
-                    : 'border-yellow-500 bg-yellow-50 text-yellow-500'
+                  ? 'border-green-500 bg-green-50 text-green-600'
+                  : status === 'failed' || status === 'reversed'
+                    ? 'border-red-500 bg-red-50 text-red-600'
+                    : 'border-yellow-500 bg-yellow-50 text-yellow-600'
               }`}
             >
               {status}
@@ -153,15 +159,26 @@ export function TransactionsView({
                 >
                   Copy ID
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem>View Details</DropdownMenuItem>
+                {onReverseTransaction &&
+                  transaction.status === 'completed' &&
+                  String(transaction.type) !== 'reversal' && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        className="text-red-600"
+                        onClick={() => onReverseTransaction(transaction)}
+                      >
+                        Reverse Transaction
+                      </DropdownMenuItem>
+                    </>
+                  )}
               </DropdownMenuContent>
             </DropdownMenu>
           );
         },
       },
     ],
-    [members],
+    [members, onReverseTransaction],
   );
 
   return (

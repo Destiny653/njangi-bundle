@@ -39,22 +39,31 @@ export interface DashboardMetrics {
   liquidity: number;
   loans: LoanStats;
   contributions: number;
-  members: MemberStats;
+  members: MemberStats & { active?: number };
   recentActivity: RecentActivity[];
-  fundStats: FundStat[];
+  fundStats: (FundStat & { type?: string })[];
+  pendingApprovalsCount?: number;
+  njangiCyclesCount?: number;
+  cashFlowTrend?: { month: string; inflows: number; outflows: number }[];
 }
 
 export interface UserLoanStats {
   count: number;
+  totalCount?: number;
   totalPrincipal: number;
+  totalVolume?: number;
   totalRepaid: number;
   totalOutstanding: number;
   statusCounts: LoanStatusCounts;
 }
 
 export interface AccountDetail {
+  id?: string;
+  accountNumber?: string;
   balance: string;
+  fundId?: string;
   fundName: string;
+  fundType?: string;
 }
 
 export interface UserAccountStats {
@@ -68,11 +77,16 @@ export interface MonthlyContribution {
 }
 
 export interface UserDashboardMetrics {
+  liquidity?: number;
   loans: UserLoanStats;
   contributions: number;
   accounts: UserAccountStats;
+  fundStats?: FundStat[];
+  recentActivity?: RecentActivity[];
+  pendingObligationsCount?: number;
   charts: {
     monthly: MonthlyContribution[];
+    monthlyContribution?: MonthlyContribution[];
   };
 }
 

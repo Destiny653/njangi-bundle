@@ -19,7 +19,7 @@ export function OrgProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
-  const fetchOrg = async () => {
+  const fetchOrg = React.useCallback(async () => {
     const token = getAuthToken();
     if (!token) {
       setIsLoading(false);
@@ -37,10 +37,40 @@ export function OrgProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchOrg();
+    let active = true;
+    const token = getAuthToken();
+    if (!token) {
+      Promise.resolve().then(() => {
+        if (active) setIsLoading(false);
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    getCurrentOrg()
+      .then((org) => {
+        if (active) {
+          setOrganisation(org);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err as Error);
+          setOrganisation(null);
+        }
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const refetch = async () => {

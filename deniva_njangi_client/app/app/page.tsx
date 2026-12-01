@@ -1,186 +1,250 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useSessions } from '@/hooks/use-sessions';
-import { useFunds } from '@/hooks/use-funds';
-import { CalendarView } from '@/components/dashboard/calendar-view';
-import { SessionSheet } from '@/components/dashboard/session-sheet';
+import React from 'react';
+import Link from 'next/link';
+import { format } from 'date-fns';
 import { useOrg } from '@/contexts/org-context';
+import { useReports } from '@/hooks/use-reports';
+import { PageHeader } from '@/components/shared/page-header';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Fund } from '@/lib/schemas/index.schema';
-import { RecordTransactionSheet } from '@/components/transactions/record-transaction-sheet';
+import { formatCurrency } from '@/lib/utils';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+} from 'recharts';
 
-export default function CalendarPage() {
-  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
-    null,
-  );
-  const [isRecordTransactionOpen, setIsRecordTransactionOpen] = useState(false);
-  const [preselectedMemberId, setPreselectedMemberId] = useState<
-    string | undefined
-  >(undefined);
+export default function OrganizationOverviewPage() {
+  const { organisation, isLoading: loadingOrg } = useOrg();
+  const { useReportDashboard } = useReports();
+  const { data: metrics, isLoading: loadingMetrics } = useReportDashboard();
 
-  const currentYear = new Date().getFullYear();
-  const [filters, setFilters] = useState<{
-    fundId: string | undefined;
-    year: string;
-  }>({
-    fundId: undefined,
-    year: currentYear.toString(),
-  });
-
-  const { organisation, isLoading: isLoadingOrg } = useOrg();
-  const { useAllFunds } = useFunds();
-
-  // Fetch all funds
-  const { data: fundsData = [], isLoading: isLoadingFunds } = useAllFunds(
-    organisation?.id || '',
-  );
-
-  const funds = React.useMemo(
-    () =>
-      Array.isArray(fundsData)
-        ? fundsData
-        : (fundsData as unknown as { data: Fund[] })?.data || [],
-    [fundsData],
-  );
-
-  // Set default fund
-  useEffect(() => {
-    if (funds.length > 0 && !filters.fundId) {
-      setFilters((prev) => ({ ...prev, fundId: funds[0].id }));
-    }
-  }, [funds, filters.fundId]);
-
-  const { useAllSessions } = useSessions();
-  const { data: sessions = [] } = useAllSessions(
-    1,
-    100,
-    filters.year,
-    filters.fundId,
-  );
-
-  const handleSessionClick = (id: string) => {
-    setSelectedSessionId(id);
-  };
-
-  const handleCloseSheet = () => {
-    setSelectedSessionId(null);
-  };
-
-  const handlePrevYear = () => {
-    setFilters((prev) => ({
-      ...prev,
-      year: (parseInt(prev.year) - 1).toString(),
-    }));
-  };
-
-  const handleNextYear = () => {
-    setFilters((prev) => ({
-      ...prev,
-      year: (parseInt(prev.year) + 1).toString(),
-    }));
-  };
-
-  const handleFundChange = (fundId: string) => {
-    setFilters((prev) => ({ ...prev, fundId }));
-  };
-
-  if (isLoadingOrg || isLoadingFunds) {
+  if (loadingOrg || loadingMetrics) {
     return (
-      <div className="flex h-[calc(100vh-4rem)] flex-col gap-4 p-4 md:p-6">
-        <Skeleton className="h-full w-full rounded-lg" />
+      <div className="space-y-6 py-4">
+        <Skeleton className="h-12 w-72" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-28 w-full rounded-lg" />
+          ))}
+        </div>
+        <Skeleton className="h-80 w-full rounded-lg" />
       </div>
     );
   }
 
-  if (!organisation) {
-    return (
-      <div className="flex h-[calc(100vh-4rem)] flex-col items-center justify-center gap-4 p-4 text-center">
-        <h2 className="text-foreground text-2xl font-bold">No Organisation</h2>
-        <p className="text-muted-foreground">
-          Please log in to access your organisation dashboard.
-        </p>
-      </div>
-    );
-  }
+  const currency = organisation?.settings?.currency || 'XAF';
+  const cashFlowTrend = metrics?.cashFlowTrend || [];
+
+  const kpis = [
+    {
+      label: 'Cash Liquidity',
+      value: formatCurrency(metrics?.liquidity ?? 0, currency),
+      meta: `${metrics?.members?.active ?? metrics?.members?.total ?? 0} active members`,
+    },
+    {
+      label: 'Total Contributions',
+      value: formatCurrency(metrics?.contributions ?? 0, currency),
+      meta: `${metrics?.njangiCyclesCount ?? 0} Njangi cycles`,
+    },
+    {
+      label: 'Loans Outstanding',
+      value: formatCurrency(metrics?.loans?.totalOutstanding ?? 0, currency),
+      meta: `${metrics?.loans?.statusCounts?.active ?? 0} active · ${metrics?.loans?.statusCounts?.defaulted ?? 0} overdue`,
+    },
+    {
+      label: 'Pending Approvals',
+      value: String(metrics?.pendingApprovalsCount ?? 0),
+      meta: `${metrics?.loans?.statusCounts?.pending ?? 0} loan applications awaiting review`,
+    },
+  ];
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] w-full min-w-0 flex-col gap-2 overflow-x-hidden overflow-y-auto">
-      <div className="flex items-center gap-2">
-        <div className="bg-background flex items-center rounded-md border p-0.5">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            onClick={handlePrevYear}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <span className="min-w-16 text-center text-sm font-semibold">
-            {filters.year}
-          </span>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            onClick={handleNextYear}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-        </div>
+    <div className="space-y-6 py-4">
+      <PageHeader
+        title={organisation?.name || 'Organization Overview'}
+        subtitle="Real-time cooperative liquidity, Njangi cycles, loan portfolio, and double-entry accounting health."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" asChild className="whitespace-nowrap shrink-0">
+              <Link href="/app/calendar">Session Calendar</Link>
+            </Button>
+            <Button variant="outline" asChild className="whitespace-nowrap shrink-0">
+              <Link href="/app/approvals">
+                Approvals ({metrics?.pendingApprovalsCount ?? 0})
+              </Link>
+            </Button>
+            <Button asChild className="whitespace-nowrap shrink-0">
+              <Link href="/app/accounting">Accounting Ledger</Link>
+            </Button>
+          </div>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {kpis.map((kpi) => (
+          <Card key={kpi.label} className="border shadow-none">
+            <CardHeader className="pb-2">
+              <CardDescription className="text-xs font-medium">
+                {kpi.label}
+              </CardDescription>
+              <CardTitle className="font-mono text-2xl font-bold tabular-nums">
+                {kpi.value}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-muted-foreground text-xs">{kpi.meta}</p>
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
-      {/* Fund Tabs */}
-      {funds.length > 0 && (
-        <Tabs
-          value={filters.fundId}
-          onValueChange={handleFundChange}
-          className="w-full"
-        >
-          <TabsList className="h-auto flex-wrap justify-start gap-2 bg-transparent p-0">
-            {funds.map((fund) => (
-              <TabsTrigger
-                key={fund.id}
-                value={fund.id}
-                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground border px-4"
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Card className="border shadow-none lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="text-base">Monthly Cash Flow</CardTitle>
+            <CardDescription>
+              Completed inflows vs outflows across all funds
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="h-72">
+            {cashFlowTrend.length === 0 ? (
+              <div className="text-muted-foreground flex h-full items-center justify-center text-sm">
+                No cash flow data recorded yet.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={cashFlowTrend}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="month" fontSize={12} />
+                  <YAxis fontSize={12} />
+                  <Tooltip />
+                  <Bar
+                    dataKey="inflows"
+                    name="Inflows"
+                    fill="#542177"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="outflows"
+                    name="Outflows"
+                    fill="#94a3b8"
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border shadow-none">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-base">Fund Balances</CardTitle>
+              <CardDescription>Active pools & accounts</CardDescription>
+            </div>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/app/funds">All Funds</Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {metrics?.fundStats?.map((f) => (
+              <div
+                key={f.id}
+                className="flex items-center justify-between border-b pb-2.5 last:border-b-0 last:pb-0"
               >
-                {fund.name}
-              </TabsTrigger>
+                <div>
+                  <p className="text-sm font-medium">{f.name}</p>
+                  <p className="text-muted-foreground text-xs capitalize">
+                    {f.type?.replaceAll('_', ' ') || 'Fund'}
+                  </p>
+                </div>
+                <span className="font-mono text-sm font-semibold tabular-nums">
+                  {formatCurrency(f.balance, currency)}
+                </span>
+              </div>
             ))}
-          </TabsList>
-        </Tabs>
-      )}
+            {!metrics?.fundStats?.length && (
+              <p className="text-muted-foreground py-8 text-center text-sm">
+                No funds configured yet.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
-      <CalendarView
-        sessions={
-          Array.isArray(sessions)
-            ? sessions
-            : (
-                sessions as unknown as {
-                  data: import('@/lib/schemas/index.schema').Session[];
-                }
-              )?.data || []
-        }
-        meetingFrequency={'weekly'}
-        onSessionClick={handleSessionClick}
-        onRecordContribution={(memberId) => {
-          setPreselectedMemberId(memberId);
-          setIsRecordTransactionOpen(true);
-        }}
-      />
-
-      <SessionSheet sessionId={selectedSessionId} onClose={handleCloseSheet} />
-      <RecordTransactionSheet
-        open={isRecordTransactionOpen}
-        onOpenChange={(open) => {
-          setIsRecordTransactionOpen(open);
-          if (!open) setPreselectedMemberId(undefined);
-        }}
-        defaultMemberId={preselectedMemberId}
-      />
+      <Card className="border shadow-none">
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div>
+            <CardTitle className="text-base">Recent Financial Activity</CardTitle>
+            <CardDescription>
+              Latest ledger-backed contributions, deposits, loans, and payouts
+            </CardDescription>
+          </div>
+          <Button variant="ghost" size="sm" asChild>
+            <Link href="/app/transactions">View Transactions</Link>
+          </Button>
+        </CardHeader>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Member</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Description</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
+                <TableHead className="text-right">Date</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {metrics?.recentActivity?.map((act) => (
+                <TableRow key={act.id}>
+                  <TableCell className="font-medium">
+                    {typeof act.memberName === 'string'
+                      ? act.memberName
+                      : act.memberName?.name || 'Member'}
+                  </TableCell>
+                  <TableCell className="capitalize">
+                    {act.type.replaceAll('_', ' ')}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground max-w-xs truncate text-xs">
+                    {act.description || '—'}
+                  </TableCell>
+                  <TableCell className="capitalize">{act.status}</TableCell>
+                  <TableCell className="text-right font-mono font-semibold tabular-nums">
+                    {formatCurrency(act.amount, currency)}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground text-right font-mono text-xs tabular-nums">
+                    {format(new Date(act.date), 'MMM d, yyyy')}
+                  </TableCell>
+                </TableRow>
+              ))}
+              {!metrics?.recentActivity?.length && (
+                <TableRow>
+                  <TableCell colSpan={6} className="h-24 text-center text-sm">
+                    No financial activity recorded yet.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
     </div>
   );
 }

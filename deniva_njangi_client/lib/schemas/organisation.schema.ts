@@ -9,6 +9,9 @@ export const OrganisationSettingsSchema = z.object({
   smsNotifications: z.boolean(),
   inAppNotifications: z.boolean(),
   requireApproval: z.boolean(),
+  makerChecker: z.boolean().optional(),
+  latePenaltyPercent: z.number().optional(),
+  gracePeriodDays: z.number().optional(),
   paymentMethods: z.object({
     mobile_money: z.object({
       enabled: z.boolean(),
@@ -26,6 +29,7 @@ export const OrganisationSchema = z.object({
     .regex(/^[a-z0-9-]+$/, 'Slug must be lowercase with hyphens'),
   passcode: z.string().optional().nullable(),
   description: z.string().optional().nullable(),
+  category: z.string().optional().nullable(),
   logoUrl: z.string().optional().nullable(), // Added logoUrl
   apiKey: z.string().optional().nullable(),
   apiSecret: z.string().optional().nullable(),

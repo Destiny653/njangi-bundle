@@ -91,3 +91,30 @@ export const getUserNotifications = async (
     throw error;
   }
 };
+
+export const updateMe = async (payload: {
+  name?: string;
+  phone?: string;
+  avatarUrl?: string;
+}): Promise<User> => {
+  const { data } = await apiClient.patch<ApiResponse<User>>('/users/me', payload);
+  return data.data;
+};
+
+export const changeMyPassword = async (payload: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<{ message: string }> => {
+  const { data } = await apiClient.post<ApiResponse<{ message: string }>>(
+    '/users/me/change-password',
+    payload,
+  );
+  return data.data;
+};
+
+export const markMyNotificationRead = async (id: number) => {
+  const { data } = await apiClient.patch<ApiResponse<Record<string, unknown>>>(
+    `/users/me/notifications/${id}/read`,
+  );
+  return data.data;
+};

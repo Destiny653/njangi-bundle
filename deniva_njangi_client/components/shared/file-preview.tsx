@@ -11,15 +11,16 @@ interface FilePreviewProps {
 
 export function FilePreview({ file, onRemove }: FilePreviewProps) {
   const isImage = file.type.startsWith('image/');
-  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
+  const previewUrl = React.useMemo(
+    () => (isImage ? URL.createObjectURL(file) : null),
+    [file, isImage],
+  );
 
   React.useEffect(() => {
-    if (isImage) {
-      const url = URL.createObjectURL(file);
-      setPreviewUrl(url);
-      return () => URL.revokeObjectURL(url);
-    }
-  }, [file, isImage]);
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   return (
     <div className="group bg-muted/20 relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-md border">

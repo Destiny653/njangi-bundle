@@ -8,7 +8,8 @@ import {
   CardDescription,
 } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { use, useState, useMemo } from 'react';
+import { Suspense, use, useState, useMemo } from 'react';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import {
   ArrowLeft,
@@ -23,7 +24,8 @@ import {
   useUserTransactions,
   useUserAccounts,
 } from '@/hooks/use-user-dashboard';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useQuery } from '@tanstack/react-query';
+import { enterpriseService } from '@/services/enterprise.service';
 import { DataTable } from '@/components/ui/data-table';
 import { ColumnDef } from '@tanstack/react-table';
 import { Transaction, Account } from '@/lib/schemas/index.schema';
@@ -33,28 +35,29 @@ import { MemberRecordTransactionSheet } from '@/components/portal/member-record-
 import { PageHeader } from '@/components/shared/page-header';
 import { Plus } from 'lucide-react';
 import { useReports } from '@/hooks/use-reports';
-import {
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-} from 'recharts';
 import { formatCurrency } from '@/lib/utils';
+import {
+  MemberNjangiTab,
+  MemberSavingsTab,
+} from '@/components/portal/member-savings-njangi-tabs';
+import {
+  MemberLoansTab,
+  MemberNotificationsTab,
+  MemberProfileTab,
+} from '@/components/portal/member-loans-profile-tabs';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
-export default function MemberDashboardPage({
-  params,
-}: {
-  params: Promise<{ orgId: string }>;
-}) {
-  const { orgId } = use(params);
+function MemberDashboardContent({ orgId }: { orgId: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const tabParam = searchParams.get('tab');
-
-  const activeTab = tabParam || 'overview';
+  const activeTab = searchParams.get('tab') || 'overview';
   const [isRecordSheetOpen, setIsRecordSheetOpen] = useState(false);
 
   const { data: memberInfo, isLoading: isLoadingUser } = useMe();
@@ -74,10 +77,14 @@ export default function MemberDashboardPage({
     },
   );
 
-  const transactions = transactionsData?.data || [];
+  const { data: documents = [] } = useQuery({
+    queryKey: ['member-documents', orgId],
+    queryFn: () => enterpriseService.listDocuments(orgId),
+    enabled: activeTab === 'accounts' || activeTab === 'transactions',
+  });
 
-  // Get memberId from accounts if available
-  const memberId = accounts.length > 0 ? accounts[0].memberId : '';
+  const transactions = transactionsData?.data || [];
+  const memberId = accounts.length > 0 ? accounts[0].memberId || '' : '';
 
   const transactionColumns = useMemo<ColumnDef<Transaction>[]>(
     () => [
@@ -99,7 +106,7 @@ export default function MemberDashboardPage({
         accessorKey: 'amount',
         header: 'Amount',
         cell: ({ row }) => (
-          <span className="text-primary font-bold">
+          <span className="text-primary font-bold tabular-nums">
             {formatCurrency(row.original.amount)}
           </span>
         ),
@@ -109,7 +116,7 @@ export default function MemberDashboardPage({
         header: 'Type',
         cell: ({ row }) => (
           <Badge variant="outline" className="capitalize">
-            {row.original.type}
+            {(row.original.type || '').replaceAll('_', ' ')}
           </Badge>
         ),
       },
@@ -118,7 +125,7 @@ export default function MemberDashboardPage({
         header: 'Channel',
         cell: ({ row }) => (
           <span className="capitalize">
-            {row.original.channel?.replace('_', ' ')}
+            {row.original.channel?.replaceAll('_', ' ')}
           </span>
         ),
       },
@@ -169,7 +176,7 @@ export default function MemberDashboardPage({
         accessorKey: 'balance',
         header: 'Current Balance',
         cell: ({ row }) => (
-          <span className="text-xl font-normal text-green-800">
+          <span className="text-xl font-normal text-green-800 tabular-nums">
             {formatCurrency(row.original.balance)}
           </span>
         ),
@@ -215,12 +222,12 @@ export default function MemberDashboardPage({
   }
 
   return (
-    <div className="container space-y-6 p-6">
+    <div className="container space-y-6 py-4">
       <PageHeader
         title="Member Dashboard"
-        subtitle={`Welcome back, ${memberInfo?.name || 'Member'}. View your financial summary and activity.`}
+        subtitle={`Welcome back, ${memberInfo?.name || 'Member'}. Manage your savings, Njangi contributions, loans, and receipts.`}
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => router.push('/portal')}>
               <ArrowLeft className="mr-2 h-4 w-4" />
               Switch Organization
@@ -233,10 +240,23 @@ export default function MemberDashboardPage({
         }
       />
 
-      {/* Overview Section */}
       {activeTab === 'overview' && (
         <div className="space-y-6">
-          {/* KPI Cards */}
+          {(userMetrics?.pendingObligationsCount || 0) > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <span>
+                You have{' '}
+                <strong>{userMetrics?.pendingObligationsCount}</strong> pending
+                Njangi contribution obligation(s).
+              </span>
+              <Button size="sm" variant="outline" className="bg-white" asChild>
+                <Link href={`/portal/${orgId}/dashboard?tab=njangi`}>
+                  View Obligations
+                </Link>
+              </Button>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {kpis.map((kpi) => (
               <Card
@@ -251,7 +271,7 @@ export default function MemberDashboardPage({
                   <kpi.icon className="text-muted-foreground h-4 w-4" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">
+                  <div className="text-2xl font-bold tabular-nums">
                     {kpi.label === 'Assigned Loans'
                       ? kpi.value
                       : formatCurrency(kpi.value)}
@@ -262,17 +282,21 @@ export default function MemberDashboardPage({
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            {/* Loan Summary */}
             <Card className="border-none shadow-sm">
-              <CardHeader>
+              <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="text-lg">Loan Summary</CardTitle>
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href={`/portal/${orgId}/dashboard?tab=loans`}>
+                    Manage Loans
+                  </Link>
+                </Button>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex justify-between border-b pb-2">
                   <span className="text-muted-foreground">
                     Total Loans Volume
                   </span>
-                  <span className="font-semibold">
+                  <span className="font-semibold tabular-nums">
                     {formatCurrency(userMetrics?.loans?.totalVolume || 0)}
                   </span>
                 </div>
@@ -280,13 +304,13 @@ export default function MemberDashboardPage({
                   <span className="text-muted-foreground">
                     Outstanding Balance
                   </span>
-                  <span className="font-semibold text-red-600">
+                  <span className="font-semibold text-red-600 tabular-nums">
                     {formatCurrency(userMetrics?.loans?.totalOutstanding || 0)}
                   </span>
                 </div>
                 <div className="flex justify-between border-b pb-2">
                   <span className="text-muted-foreground">Active Loans</span>
-                  <span className="font-semibold">
+                  <span className="font-semibold tabular-nums">
                     {userMetrics?.loans?.statusCounts?.active || 0}
                   </span>
                 </div>
@@ -295,7 +319,7 @@ export default function MemberDashboardPage({
                     <span className="text-sm font-medium">
                       Overall Repayment Progress
                     </span>
-                    <span className="text-sm font-medium">
+                    <span className="text-sm font-medium tabular-nums">
                       {userMetrics?.loans?.totalVolume &&
                       userMetrics?.loans?.totalVolume > 0
                         ? Math.round(
@@ -315,10 +339,16 @@ export default function MemberDashboardPage({
                         width: `${
                           userMetrics?.loans?.totalVolume &&
                           userMetrics?.loans?.totalVolume > 0
-                            ? ((userMetrics.loans.totalVolume -
-                                userMetrics.loans.totalOutstanding) /
-                                userMetrics.loans.totalVolume) *
-                              100
+                            ? Math.min(
+                                100,
+                                Math.max(
+                                  0,
+                                  ((userMetrics.loans.totalVolume -
+                                    userMetrics.loans.totalOutstanding) /
+                                    userMetrics.loans.totalVolume) *
+                                    100,
+                                ),
+                              )
                             : 0
                         }%`,
                       }}
@@ -328,13 +358,19 @@ export default function MemberDashboardPage({
               </CardContent>
             </Card>
 
-            {/* Fund Breakdown */}
             <Card className="border-none shadow-sm">
-              <CardHeader>
-                <CardTitle className="text-lg">Fund Breakdown</CardTitle>
-                <CardDescription>
-                  Your balances across different funds
-                </CardDescription>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-lg">Fund Breakdown</CardTitle>
+                  <CardDescription>
+                    Your balances across cooperative funds
+                  </CardDescription>
+                </div>
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href={`/portal/${orgId}/dashboard?tab=savings`}>
+                    Open Savings
+                  </Link>
+                </Button>
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
@@ -347,7 +383,7 @@ export default function MemberDashboardPage({
                         <div className="bg-primary h-2 w-2 rounded-full" />
                         <span className="text-sm font-medium">{fund.name}</span>
                       </div>
-                      <span className="text-sm font-semibold">
+                      <span className="text-sm font-semibold tabular-nums">
                         {formatCurrency(fund.balance)}
                       </span>
                     </div>
@@ -362,14 +398,11 @@ export default function MemberDashboardPage({
               </CardContent>
             </Card>
 
-            {/* Recent Activity */}
             <div className="lg:col-span-2">
               <Card className="border-none shadow-sm">
                 <CardHeader>
                   <CardTitle className="text-lg">Recent Activity</CardTitle>
-                  <CardDescription>
-                    Your latest financial actions
-                  </CardDescription>
+                  <CardDescription>Your latest financial actions</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-6">
@@ -396,7 +429,7 @@ export default function MemberDashboardPage({
                           </div>
                           <div>
                             <p className="text-sm font-semibold capitalize">
-                              {activity.type}
+                              {activity.type.replaceAll('_', ' ')}
                             </p>
                             <p className="text-muted-foreground text-xs">
                               {activity.description ||
@@ -436,7 +469,94 @@ export default function MemberDashboardPage({
         </div>
       )}
 
-      {/* Transactions Section */}
+      {activeTab === 'accounts' && (
+        <div className="space-y-6">
+          <Card className="border-none shadow-none">
+            <CardHeader>
+              <CardTitle>Your Accounts</CardTitle>
+              <CardDescription>
+                View your balances across cooperative funds.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <DataTable
+                columns={accountColumns}
+                data={accounts}
+                isLoading={isLoadingAccounts}
+                searchKey="fundName"
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Issued Receipts & Documents</CardTitle>
+              <CardDescription>
+                Official transaction receipts and loan schedules.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Document #</TableHead>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead className="text-right">Amount</TableHead>
+                    <TableHead className="text-right">Issued</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {documents.map((doc) => (
+                    <TableRow key={String(doc.id)}>
+                      <TableCell className="font-mono text-xs">
+                        {String(doc.documentNumber || doc.id)}
+                      </TableCell>
+                      <TableCell className="font-medium">
+                        {String(doc.title)}
+                      </TableCell>
+                      <TableCell className="capitalize">
+                        {String(doc.documentType || '').replaceAll('_', ' ')}
+                      </TableCell>
+                      <TableCell className="text-right font-mono tabular-nums">
+                        {doc.amount ? formatCurrency(String(doc.amount)) : '—'}
+                      </TableCell>
+                      <TableCell className="text-right text-xs text-zinc-500">
+                        {doc.createdAt
+                          ? format(new Date(String(doc.createdAt)), 'MMM d, yyyy')
+                          : '—'}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {documents.length === 0 && (
+                    <TableRow>
+                      <TableCell
+                        colSpan={5}
+                        className="py-6 text-center text-sm text-zinc-500"
+                      >
+                        No documents issued yet.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {activeTab === 'savings' && (
+        <MemberSavingsTab orgId={orgId} memberId={memberId} />
+      )}
+
+      {activeTab === 'njangi' && (
+        <MemberNjangiTab orgId={orgId} memberId={memberId} />
+      )}
+
+      {activeTab === 'loans' && (
+        <MemberLoansTab orgId={orgId} memberId={memberId} />
+      )}
+
       {activeTab === 'transactions' && (
         <Card className="border-none shadow-none">
           <CardHeader>
@@ -456,25 +576,9 @@ export default function MemberDashboardPage({
         </Card>
       )}
 
-      {/* Accounts Section */}
-      {activeTab === 'accounts' && (
-        <Card className="border-none shadow-none">
-          <CardHeader>
-            <CardTitle>Your Accounts</CardTitle>
-            <CardDescription>
-              View your balance across clinical funds.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <DataTable
-              columns={accountColumns}
-              data={accounts}
-              isLoading={isLoadingAccounts}
-              searchKey="fundName"
-            />
-          </CardContent>
-        </Card>
-      )}
+      {activeTab === 'notifications' && <MemberNotificationsTab />}
+
+      {activeTab === 'profile' && <MemberProfileTab />}
 
       {memberId && (
         <MemberRecordTransactionSheet
@@ -485,5 +589,18 @@ export default function MemberDashboardPage({
         />
       )}
     </div>
+  );
+}
+
+export default function MemberDashboardPage({
+  params,
+}: {
+  params: Promise<{ orgId: string }>;
+}) {
+  const { orgId } = use(params);
+  return (
+    <Suspense fallback={<div className="p-6 text-sm text-zinc-500">Loading...</div>}>
+      <MemberDashboardContent orgId={orgId} />
+    </Suspense>
   );
 }

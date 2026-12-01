@@ -10,8 +10,8 @@ interface AuthLayoutProps {
 
 export function AuthLayout({ children, title, subtitle }: AuthLayoutProps) {
   return (
-    <main className="min-h-screen bg-[#f0f1f8] p-0 text-zinc-900">
-      <div className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-svw overflow-hidden bg-white shadow-sm min-[900px]:grid-cols-[0.88fr_1.12fr]">
+    <main className="min-h-screen bg-white p-0 text-zinc-900">
+      <div className="mx-auto grid min-h-screen max-w-svw overflow-hidden bg-white shadow-sm min-[900px]:grid-cols-[0.88fr_1.12fr]">
         <aside className="relative hidden min-h-[760px] flex-col overflow-hidden bg-[#542177] p-10 text-white min-[900px]:flex xl:p-14">
           <div className="pointer-events-none absolute -top-20 -right-36 size-96 rounded-full border border-white/10" />
           <div className="pointer-events-none absolute top-12 -right-20 size-96 rounded-full border border-white/10" />

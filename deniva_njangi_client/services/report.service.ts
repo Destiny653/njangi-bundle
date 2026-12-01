@@ -29,9 +29,11 @@ export const reportService = {
   /**
    * Get current user's individual dashboard report metrics (User View)
    */
-  getUserDashboardMetrics: async (orgId: string): Promise<DashboardMetrics> => {
+  getUserDashboardMetrics: async (
+    orgId: string,
+  ): Promise<UserDashboardMetrics> => {
     try {
-      const { data } = await apiClient.get<ApiResponse<DashboardMetrics>>(
+      const { data } = await apiClient.get<ApiResponse<UserDashboardMetrics>>(
         `/reports/dashboard/member?orgId=${orgId}`,
       );
       return data.data;

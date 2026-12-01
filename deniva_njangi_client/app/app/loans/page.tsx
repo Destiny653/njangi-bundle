@@ -2,14 +2,16 @@
 
 import * as React from 'react';
 import { ColumnDef } from '@tanstack/react-table';
-import { HandCoins } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { HandCoins, Plus } from 'lucide-react';
 import { format } from 'date-fns';
+import { toast } from 'sonner';
 
 import { PageHeader } from '@/components/shared/page-header';
 import { DataTable } from '@/components/ui/data-table';
-import { Card } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoanRepayment, Loan } from '@/lib/schemas/loan.schema';
-import { cn } from '@/lib/utils';
+import { cn, formatCurrency } from '@/lib/utils';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Sheet,
   SheetContent,
@@ -49,7 +52,8 @@ import {
   useRepaymentSchedule,
 } from '@/hooks/use-loans';
 import { useOrg } from '@/contexts/org-context';
-import { toast } from 'sonner';
+import { useMembers, useMemberById } from '@/hooks/use-members';
+import { useFunds } from '@/hooks/use-funds';
 import {
   Table,
   TableBody,
@@ -58,12 +62,24 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { useMemberById } from '@/hooks/use-members';
 import { getOfficialMeta } from '@/services/auth';
+import { enterpriseService } from '@/services/enterprise.service';
+import {
+  LoanMonitoringPanel,
+  NewLoanProductSheet,
+  NewLoanSheet,
+} from '@/components/loans/loan-sheets';
 
-function MemberName({ memberId }: { memberId: string }) {
-  const { data: member, isLoading } = useMemberById(memberId);
+function MemberName({
+  memberId,
+  fallback,
+}: {
+  memberId: string;
+  fallback?: string;
+}) {
+  const { data: member, isLoading } = useMemberById(fallback ? '' : memberId);
 
+  if (fallback) return <div className="font-medium">{fallback}</div>;
   if (isLoading)
     return <div className="bg-muted h-4 w-24 animate-pulse rounded" />;
 
@@ -75,14 +91,31 @@ function MemberName({ memberId }: { memberId: string }) {
 }
 
 export default function LoansPage() {
-  // const { organisation } = useOrg();
+  const { organisation } = useOrg();
+  const { useAllMembers } = useMembers();
+  const { data: membersRes } = useAllMembers(1, 100);
+  const members = membersRes?.data || [];
+  const { useAllFunds } = useFunds();
+  const { data: fundsData = [] } = useAllFunds(organisation?.id || '');
+  const funds = Array.isArray(fundsData) ? fundsData : [];
+
   const {
     data: loansData,
     isLoading,
     refetch,
   } = useAllLoans({
     page: 1,
-    limit: 10,
+    limit: 50,
+  });
+
+  const { data: loanProducts = [], isLoading: loadingProducts } = useQuery({
+    queryKey: ['loan-products'],
+    queryFn: () => enterpriseService.listLoanProducts(),
+  });
+
+  const { data: monitoring, isLoading: loadingMonitoring } = useQuery({
+    queryKey: ['loan-monitoring'],
+    queryFn: () => enterpriseService.getLoanMonitoring(),
   });
 
   const approveLoanMutation = useApproveLoan();
@@ -92,12 +125,12 @@ export default function LoansPage() {
   const updateLoanMutation = useUpdateLoan();
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [selectedLoan, setSelectedLoan] = React.useState<Loan | any | null>(
-    null,
-  );
+  const [selectedLoan, setSelectedLoan] = React.useState<Loan | any | null>(null);
   const [actionType, setActionType] = React.useState<
-    'approve' | 'reject' | 'repay' | 'schedule' | 'update' | null
+    'approve' | 'reject' | 'disburse' | 'repay' | 'schedule' | 'update' | null
   >(null);
+  const [openNewLoan, setOpenNewLoan] = React.useState(false);
+  const [openNewProduct, setOpenNewProduct] = React.useState(false);
   const [notes, setNotes] = React.useState('');
   const [rejectionReason, setRejectionReason] = React.useState('');
   const [repaymentAmount, setRepaymentAmount] = React.useState<number>(0);
@@ -121,13 +154,18 @@ export default function LoansPage() {
     {
       accessorKey: 'memberId',
       header: 'Member',
-      cell: ({ row }) => <MemberName memberId={row.original.memberId} />,
+      cell: ({ row }) => (
+        <MemberName
+          memberId={row.original.memberId}
+          fallback={row.original.memberName}
+        />
+      ),
     },
     {
       accessorKey: 'principalAmount',
       header: 'Principal',
       cell: ({ row }) => (
-        <div className="font-mono">
+        <div className="font-mono tabular-nums">
           {new Intl.NumberFormat('en-US').format(
             Number(row.getValue('principalAmount')),
           )}
@@ -137,13 +175,15 @@ export default function LoansPage() {
     {
       accessorKey: 'interestRate',
       header: 'Rate (%)',
-      cell: ({ row }) => <div>{row.getValue('interestRate')}%</div>,
+      cell: ({ row }) => (
+        <div className="tabular-nums">{row.getValue('interestRate')}%</div>
+      ),
     },
     {
       accessorKey: 'totalAmount',
       header: 'Total Amount',
       cell: ({ row }) => (
-        <div className="font-mono font-semibold">
+        <div className="font-mono font-semibold tabular-nums">
           {new Intl.NumberFormat('en-US').format(
             Number(row.getValue('totalAmount')),
           )}
@@ -154,20 +194,9 @@ export default function LoansPage() {
       accessorKey: 'outstandingBalance',
       header: 'Balance',
       cell: ({ row }) => (
-        <div className="font-mono text-blue-600">
+        <div className="font-mono text-blue-700 tabular-nums">
           {new Intl.NumberFormat('en-US').format(
             Number(row.getValue('outstandingBalance')),
-          )}
-        </div>
-      ),
-    },
-    {
-      accessorKey: 'installmentAmount',
-      header: 'Installment',
-      cell: ({ row }) => (
-        <div className="font-mono">
-          {new Intl.NumberFormat('en-US').format(
-            Number(row.getValue('installmentAmount')),
           )}
         </div>
       ),
@@ -210,27 +239,14 @@ export default function LoansPage() {
     },
     {
       accessorKey: 'maturityDate',
-      header: 'Maturity Date',
+      header: 'Maturity',
       cell: ({ row }) => {
         const dateVal = row.getValue('maturityDate');
         if (!dateVal)
           return <div className="text-muted-foreground text-xs">—</div>;
-        const date = new Date(dateVal as string);
         return (
           <div className="text-muted-foreground text-xs">
-            {format(date, 'MMM d, yyyy')}
-          </div>
-        );
-      },
-    },
-    {
-      accessorKey: 'createdAt',
-      header: 'Date Applied',
-      cell: ({ row }) => {
-        const date = new Date(row.getValue('createdAt'));
-        return (
-          <div className="text-muted-foreground text-xs">
-            {format(date, 'MMM d, yyyy')}
+            {format(new Date(dateVal as string), 'MMM d, yyyy')}
           </div>
         );
       },
@@ -280,11 +296,9 @@ export default function LoansPage() {
               {status === 'approved' && (
                 <DropdownMenuItem
                   onClick={() => {
-                    if (
-                      confirm('Are you sure you want to disburse this loan?')
-                    ) {
-                      disburseLoanMutation.mutate(loan.id);
-                    }
+                    setSelectedLoan(loan);
+                    setActionType('disburse');
+                    setNotes('');
                   }}
                 >
                   <HandCoinsIcon className="mr-2 h-4 w-4 text-blue-600" />
@@ -292,12 +306,14 @@ export default function LoansPage() {
                 </DropdownMenuItem>
               )}
 
-              {(status === 'disbursed' || status === 'partially_repaid') && (
+              {(status === 'disbursed' ||
+                status === 'partially_repaid' ||
+                status === 'overdue') && (
                 <DropdownMenuItem
                   onClick={() => {
                     setSelectedLoan(loan);
                     setActionType('repay');
-                    setRepaymentAmount(0);
+                    setRepaymentAmount(Number(loan.installmentAmount || 0));
                     setNotes('');
                   }}
                 >
@@ -366,6 +382,17 @@ export default function LoansPage() {
         },
       },
     );
+  };
+
+  const handleDisburse = () => {
+    if (!selectedLoan) return;
+    disburseLoanMutation.mutate(selectedLoan.id, {
+      onSuccess: () => {
+        setActionType(null);
+        setSelectedLoan(null);
+        refetch();
+      },
+    });
   };
 
   const handleReject = () => {
@@ -448,32 +475,138 @@ export default function LoansPage() {
   };
 
   return (
-    <div className="space-y-6 py-6">
+    <div className="space-y-6 py-4">
       <PageHeader
-        title="Loan Applications"
-        subtitle="View and manage all loan applications in your organization."
+        title="Loans & Credit"
+        subtitle="Manage loan applications, configurable loan products, schedules, and portfolio risk monitoring."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setOpenNewProduct(true)}>
+              New Loan Product
+            </Button>
+            <Button onClick={() => setOpenNewLoan(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              New Loan Application
+            </Button>
+          </div>
+        }
       />
 
-      <Card className="rounded-sm border-none bg-gray-50/50 p-1 shadow-none">
-        <DataTable
-          columns={columns}
-          data={loansData?.data || []}
-          isLoading={isLoading}
-          searchKey="member.user.name" // This might need a more direct key if accessor strings don't work for filtering
-        />
-      </Card>
+      <Tabs defaultValue="applications" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="applications">Loan Applications</TabsTrigger>
+          <TabsTrigger value="products">Loan Products</TabsTrigger>
+          <TabsTrigger value="monitoring">Portfolio & PAR Monitoring</TabsTrigger>
+        </TabsList>
 
-      {(!loansData?.data || loansData.data.length === 0) && !isLoading && (
-        <div className="flex h-[300px] flex-col items-center justify-center rounded-xl border border-dashed text-center">
-          <div className="bg-primary/10 mb-4 rounded-full p-4">
-            <HandCoins size={32} className="text-primary" />
-          </div>
-          <h3 className="text-xl font-semibold">No loan applications found</h3>
-          <p className="text-muted-foreground mt-2 max-w-sm">
-            There are no loan applications to display at the moment.
-          </p>
-        </div>
-      )}
+        <TabsContent value="applications" className="space-y-4">
+          <Card className="rounded-sm border-none bg-gray-50/50 p-1 shadow-none">
+            <DataTable
+              columns={columns}
+              data={loansData?.data || []}
+              isLoading={isLoading}
+              searchKey="loanNumber"
+            />
+          </Card>
+
+          {(!loansData?.data || loansData.data.length === 0) && !isLoading && (
+            <div className="flex h-[260px] flex-col items-center justify-center rounded-xl border border-dashed text-center">
+              <div className="bg-primary/10 mb-4 rounded-full p-4">
+                <HandCoins size={32} className="text-primary" />
+              </div>
+              <h3 className="text-lg font-semibold">No loan applications found</h3>
+              <p className="text-muted-foreground mt-1 max-w-sm text-sm">
+                Create a new loan application using the button above.
+              </p>
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="products">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Configured Loan Products</CardTitle>
+              <CardDescription>
+                Interest calculation rules, repayment frequency, and eligibility limits.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loadingProducts ? (
+                <p className="py-6 text-center text-sm text-zinc-500">
+                  Loading products...
+                </p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Product</TableHead>
+                      <TableHead>Interest Method</TableHead>
+                      <TableHead>Rate</TableHead>
+                      <TableHead>Frequency</TableHead>
+                      <TableHead className="text-right">Limits</TableHead>
+                      <TableHead className="text-right">Late Penalty</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {loanProducts.map((p) => (
+                      <TableRow key={String(p.id)}>
+                        <TableCell className="font-medium">{String(p.name)}</TableCell>
+                        <TableCell className="capitalize">
+                          {String(p.interestMethod || '').replaceAll('_', ' ')}
+                        </TableCell>
+                        <TableCell className="tabular-nums">
+                          {String(p.interestRate)}% ({String(p.ratePeriod)})
+                        </TableCell>
+                        <TableCell className="capitalize">
+                          {String(p.repaymentFrequency || '')}
+                        </TableCell>
+                        <TableCell className="text-right text-xs tabular-nums">
+                          {formatCurrency(String(p.minAmount || 0))} –{' '}
+                          {formatCurrency(String(p.maxAmount || 0))}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {String(p.latePenaltyPercent || 0)}%
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {loanProducts.length === 0 && (
+                      <TableRow>
+                        <TableCell
+                          colSpan={6}
+                          className="py-8 text-center text-sm text-zinc-500"
+                        >
+                          No loan products configured yet.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="monitoring">
+          <LoanMonitoringPanel
+            monitoring={monitoring}
+            isLoading={loadingMonitoring}
+          />
+        </TabsContent>
+      </Tabs>
+
+      <NewLoanSheet
+        open={openNewLoan}
+        onOpenChange={setOpenNewLoan}
+        members={members}
+        funds={funds}
+        products={loanProducts}
+      />
+
+      <NewLoanProductSheet
+        open={openNewProduct}
+        onOpenChange={setOpenNewProduct}
+        funds={funds}
+      />
 
       {/* Approval Sheet */}
       <Sheet
@@ -484,7 +617,8 @@ export default function LoansPage() {
           <SheetHeader>
             <SheetTitle>Approve Loan Application</SheetTitle>
             <SheetDescription>
-              Are you sure you want to approve this loan application?
+              Approve loan {selectedLoan?.loanNumber} for{' '}
+              {formatCurrency(selectedLoan?.principalAmount || 0)}.
             </SheetDescription>
           </SheetHeader>
           <div className="space-y-4 py-4">
@@ -513,9 +647,47 @@ export default function LoansPage() {
               disabled={approveLoanMutation.isPending}
               className="w-full sm:w-auto"
             >
-              {approveLoanMutation.isPending
-                ? 'Approving...'
-                : 'Confirm Approval'}
+              {approveLoanMutation.isPending ? 'Approving...' : 'Confirm Approval'}
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+
+      {/* Disburse Sheet */}
+      <Sheet
+        open={actionType === 'disburse'}
+        onOpenChange={(open) => !open && setActionType(null)}
+      >
+        <SheetContent className="p-6 sm:max-w-md">
+          <SheetHeader>
+            <SheetTitle>Disburse Approved Loan</SheetTitle>
+            <SheetDescription>
+              Disbursement posts the principal to the member loan account and generates double-entry ledger lines.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="py-4 text-sm text-zinc-600">
+            <p>
+              Loan Reference:{' '}
+              <strong className="font-mono text-zinc-900">
+                {selectedLoan?.loanNumber}
+              </strong>
+            </p>
+            <p className="mt-1">
+              Principal Amount:{' '}
+              <strong className="text-zinc-900 tabular-nums">
+                {formatCurrency(selectedLoan?.principalAmount || 0)}
+              </strong>
+            </p>
+          </div>
+          <SheetFooter>
+            <Button variant="outline" onClick={() => setActionType(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleDisburse}
+              disabled={disburseLoanMutation.isPending}
+            >
+              {disburseLoanMutation.isPending ? 'Disbursing...' : 'Confirm Disbursement'}
             </Button>
           </SheetFooter>
         </SheetContent>
@@ -561,9 +733,7 @@ export default function LoansPage() {
               disabled={rejectLoanMutation.isPending || !rejectionReason}
               className="w-full sm:w-auto"
             >
-              {rejectLoanMutation.isPending
-                ? 'Rejecting...'
-                : 'Confirm Rejection'}
+              {rejectLoanMutation.isPending ? 'Rejecting...' : 'Confirm Rejection'}
             </Button>
           </SheetFooter>
         </SheetContent>
@@ -578,7 +748,8 @@ export default function LoansPage() {
           <SheetHeader>
             <SheetTitle>Record Loan Repayment</SheetTitle>
             <SheetDescription>
-              Record a repayment for this loan.
+              Outstanding balance:{' '}
+              {formatCurrency(selectedLoan?.outstandingBalance || 0)}
             </SheetDescription>
           </SheetHeader>
           <div className="space-y-4 py-4">
@@ -618,9 +789,7 @@ export default function LoansPage() {
               disabled={repayLoanMutation.isPending || repaymentAmount <= 0}
               className="w-full sm:w-auto"
             >
-              {repayLoanMutation.isPending
-                ? 'Recording...'
-                : 'Record Repayment'}
+              {repayLoanMutation.isPending ? 'Recording...' : 'Record Repayment'}
             </Button>
           </SheetFooter>
         </SheetContent>
@@ -635,7 +804,7 @@ export default function LoansPage() {
           <SheetHeader>
             <SheetTitle>Repayment Schedule</SheetTitle>
             <SheetDescription>
-              Schedule of installments for this loan.
+              Schedule of installments for loan {selectedLoan?.loanNumber}.
             </SheetDescription>
           </SheetHeader>
           <div className="py-4">
@@ -665,7 +834,7 @@ export default function LoansPage() {
                         <TableCell className="text-xs whitespace-nowrap">
                           {format(new Date(item.dueDate), 'MMM d, yyyy')}
                         </TableCell>
-                        <TableCell className="text-right font-mono text-xs">
+                        <TableCell className="text-right font-mono text-xs tabular-nums">
                           {new Intl.NumberFormat('en-US').format(
                             Number(item.totalAmount),
                           )}
@@ -703,8 +872,7 @@ export default function LoansPage() {
           <SheetHeader>
             <SheetTitle>Update Loan Details</SheetTitle>
             <SheetDescription>
-              You can update the notes or other metadata for this loan
-              application.
+              Update administrative notes for this loan application.
             </SheetDescription>
           </SheetHeader>
           <div className="space-y-4 py-4">

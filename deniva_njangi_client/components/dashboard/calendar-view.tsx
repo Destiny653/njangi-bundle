@@ -57,6 +57,11 @@ export function CalendarView({
   const [memberPage, setMemberPage] = useState(1);
   const MEM_LIMIT = 10;
 
+  const effectiveSessionId =
+    selectedSessionId && sessions.some((s) => s.id === selectedSessionId)
+      ? selectedSessionId
+      : sessions[0]?.id || null;
+
   const { setActiveSession } = useSessionStore();
 
   // Custom hook to fetch session details
@@ -69,7 +74,7 @@ export function CalendarView({
     isLoading: isLoadingSession,
     isError: isSessionError,
     error: sessionError,
-  } = useSessionById(selectedSessionId || '');
+  } = useSessionById(effectiveSessionId || '');
 
   // Update store when session detail changes
   useEffect(() => {
@@ -79,14 +84,13 @@ export function CalendarView({
         sessionDetail.code,
         sessionDetail.date,
       );
-    } else if (selectedSessionId) {
-      // Fallback to update session ID even if details aren't loaded yet
-      const s = sessions.find((s) => s.id === selectedSessionId);
+    } else if (effectiveSessionId) {
+      const s = sessions.find((item) => item.id === effectiveSessionId);
       if (s) {
         setActiveSession(s.id, s.code, s.date);
       }
     }
-  }, [sessionDetail, selectedSessionId, sessions, setActiveSession]);
+  }, [sessionDetail, effectiveSessionId, sessions, setActiveSession]);
 
   // Fetch all members
   const { data: allMembers, isLoading: isLoadingMembers } = useAllMembers(
@@ -98,13 +102,6 @@ export function CalendarView({
   const isLoading = isLoadingSession || isLoadingMembers;
   const isError = isSessionError;
   const error = sessionError;
-
-  // Set initial selected session to the first one available if not set
-  useEffect(() => {
-    if (sessions.length > 0 && !selectedSessionId) {
-      setSelectedSessionId(sessions[0].id);
-    }
-  }, [sessions, selectedSessionId]);
 
   if (sessions.length === 0) {
     return (

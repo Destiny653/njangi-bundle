@@ -5,101 +5,151 @@ import {
   IsEnum,
   IsOptional,
   IsEmail,
+  IsArray,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
+const ORG_ROLES = [
+  'owner',
+  'admin',
+  'treasurer',
+  'accountant',
+  'loan_officer',
+  'moderator',
+  'auditor',
+  'member',
+] as const;
+
+export type OrgRoleValue = (typeof ORG_ROLES)[number];
+
 export class CreateMemberDto {
-  @ApiPropertyOptional({
-    description: 'User ID to add as member (if user already exists)',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
+  @ApiPropertyOptional()
   @IsUUID()
   @IsOptional()
   userId?: string;
 
-  @ApiPropertyOptional({
-    description: 'User name (required if creating new user)',
-    example: 'John Doe',
-  })
+  @ApiPropertyOptional()
   @IsString()
   @IsOptional()
   name?: string;
 
-  @ApiPropertyOptional({
-    description: 'User email (used to find or create user)',
-    example: 'john@example.com',
-  })
+  @ApiPropertyOptional()
   @IsEmail()
   @IsOptional()
   email?: string;
 
-  @ApiPropertyOptional({
-    description: 'User phone (used to find or create user)',
-    example: '+1234567890',
-  })
+  @ApiPropertyOptional()
   @IsString()
   @IsOptional()
   phone?: string;
 
-  @ApiPropertyOptional({
-    description: 'Member role',
-    enum: ['admin', 'moderator', 'member'],
-    default: 'member',
-  })
-  @IsEnum(['admin', 'moderator', 'member'])
+  @ApiPropertyOptional({ enum: ORG_ROLES, default: 'member' })
+  @IsEnum(ORG_ROLES)
   @IsOptional()
-  role?: 'admin' | 'moderator' | 'member';
+  role?: OrgRoleValue;
 
-  @ApiPropertyOptional({
-    description: 'Member alias/nickname',
-    example: 'Johnny',
-  })
+  @ApiPropertyOptional()
+  @IsArray()
+  @IsOptional()
+  permissions?: string[];
+
+  @ApiPropertyOptional()
   @IsString()
   @IsOptional()
   alias?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  department?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  branch?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  emergencyContact?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  nextOfKin?: string;
 }
 
 export class UpdateMemberDto {
-  @ApiPropertyOptional({
-    description: 'Member role',
-    enum: ['admin', 'moderator', 'member'],
-  })
-  @IsEnum(['admin', 'moderator', 'member'])
+  @ApiPropertyOptional({ enum: ORG_ROLES })
+  @IsEnum(ORG_ROLES)
   @IsOptional()
-  role?: 'admin' | 'moderator' | 'member';
+  role?: OrgRoleValue;
 
-  @ApiPropertyOptional({
-    description: 'Member status',
-    enum: ['pending', 'active', 'suspended', 'left'],
-  })
+  @ApiPropertyOptional({ enum: ['pending', 'active', 'suspended', 'left'] })
   @IsEnum(['pending', 'active', 'suspended', 'left'])
   @IsOptional()
   status?: 'pending' | 'active' | 'suspended' | 'left';
 
-  @ApiPropertyOptional({
-    description: 'Member alias/nickname',
-    example: 'Johnny',
-  })
+  @ApiPropertyOptional()
+  @IsArray()
+  @IsOptional()
+  permissions?: string[];
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  approvalLimit?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  kycStatus?: string;
+
+  @ApiPropertyOptional()
   @IsString()
   @IsOptional()
   alias?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  department?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  branch?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  emergencyContact?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  nextOfKin?: string;
 }
 
 export class UpdateMemberPermissionsDto {
-  @ApiProperty({
-    description: 'New role for the member',
-    enum: ['admin', 'moderator', 'member'],
-  })
-  @IsEnum(['admin', 'moderator', 'member'])
+  @ApiProperty({ enum: ORG_ROLES })
+  @IsEnum(ORG_ROLES)
   @IsNotEmpty()
-  role: 'admin' | 'moderator' | 'member';
+  role: OrgRoleValue;
+
+  @ApiPropertyOptional()
+  @IsArray()
+  @IsOptional()
+  permissions?: string[];
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  approvalLimit?: string;
 }
 
 export class UpdateMemberStatusDto {
-  @ApiProperty({
-    description: 'New status for the member',
-    enum: ['pending', 'active', 'suspended', 'left'],
-  })
+  @ApiProperty({ enum: ['pending', 'active', 'suspended', 'left'] })
   @IsEnum(['pending', 'active', 'suspended', 'left'])
   @IsNotEmpty()
   status: 'pending' | 'active' | 'suspended' | 'left';

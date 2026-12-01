@@ -1,14 +1,23 @@
 'use client';
 
-import { useState } from 'react';
-import { Suspense } from 'react';
-import { LoginForm } from '@/components/forms/login-form/login-form';
-import { MemberLoginForm } from '@/components/forms/member-login-form/member-login-form';
+import { useState, Suspense } from 'react';
+import {
+  LoginForm,
+  LoginFormPrefill,
+} from '@/components/forms/login-form/login-form';
+import {
+  MemberLoginForm,
+  MemberLoginPrefill,
+} from '@/components/forms/member-login-form/member-login-form';
+import { DemoAccessCard } from '@/components/auth/demo-access-card';
 
 type AccountType = 'organization' | 'member';
 
 export function AuthLoginSwitcher() {
   const [accountType, setAccountType] = useState<AccountType>('organization');
+  const [orgPrefill, setOrgPrefill] = useState<LoginFormPrefill | null>(null);
+  const [memberPrefill, setMemberPrefill] =
+    useState<MemberLoginPrefill | null>(null);
 
   return (
     <div>
@@ -44,12 +53,33 @@ export function AuthLoginSwitcher() {
       >
         {accountType === 'organization' ? (
           <Suspense>
-            <LoginForm />
+            <LoginForm showDemoCard={false} prefill={orgPrefill} />
           </Suspense>
         ) : (
-          <MemberLoginForm />
+          <MemberLoginForm showDemoCard={false} prefill={memberPrefill} />
         )}
       </div>
+
+      <DemoAccessCard
+        currentContext={accountType === 'organization' ? 'org' : 'member'}
+        onFillCredentials={(acc) => {
+          if (acc.loginPage === '/org/login') {
+            setAccountType('organization');
+            setOrgPrefill({
+              slug: acc.slug,
+              passcode: acc.password,
+              nonce: Date.now(),
+            });
+          } else if (acc.loginPage === '/login') {
+            setAccountType('member');
+            setMemberPrefill({
+              identifier: acc.email,
+              passcode: acc.password,
+              nonce: Date.now(),
+            });
+          }
+        }}
+      />
     </div>
   );
 }

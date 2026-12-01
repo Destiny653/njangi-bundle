@@ -5,13 +5,15 @@ import {
   InternalServerErrorException,
   NotFoundException,
   ServiceUnavailableException,
+  BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UserRepository } from '../user/user.repository';
 import { OtpRepository } from './otp.repository';
 import { OrganisationRepository } from '../organisation/organisation.repository';
 import { MemberRepository } from '../member/member.repository';
-import * as bcrypt from 'bcrypt';
+import * as bcrypt from 'bcryptjs';
 import { addMinutes } from 'date-fns';
 import { NotificationRepository } from '../notification/notification.repository';
 import { randomInt } from 'crypto';
@@ -31,10 +33,110 @@ export class AuthService {
     private readonly otpEmailService: OtpEmailService,
   ) {}
 
-  async requestMemberOtp(email: string, pass: string) {
-    const user = await this.userRepository.findByEmail(email);
+  isDemoModeEnabled(): boolean {
+    return process.env.DEMO_MODE === 'true';
+  }
+
+  getDemoConfig() {
+    if (!this.isDemoModeEnabled()) {
+      return { demoMode: false, accounts: [] };
+    }
+
+    return {
+      demoMode: true,
+      accounts: [
+        {
+          role: 'Platform Administrator',
+          loginPage: '/platform/login',
+          email: 'platform.admin@aflofi.demo',
+          password: 'Platform@12345',
+          access: 'Full demo platform administration dashboard.',
+        },
+        {
+          role: 'Organization Administrator',
+          loginPage: '/org/login',
+          organization: 'Unity Njangi Cooperative',
+          slug: 'unity-njangi',
+          email: 'admin@unity-njangi.demo',
+          password: 'Admin@12345',
+          access: 'Unity Njangi Cooperative organization dashboard.',
+        },
+        {
+          role: 'Organization Member',
+          loginPage: '/login',
+          organization: 'Unity Njangi Cooperative',
+          email: 'member1@unity-njangi.demo',
+          password: 'Member@12345',
+          access: 'Member Portal for the associated organization.',
+        },
+      ],
+    };
+  }
+
+  private async findUserByIdentifier(identifier: string) {
+    const clean = identifier.trim();
+    if (clean.includes('@')) {
+      return this.userRepository.findByEmail(clean.toLowerCase());
+    }
+    return this.userRepository.findByPhone(clean);
+  }
+
+  async platformLogin(email: string, password: string) {
+    const cleanEmail = email.trim().toLowerCase();
+    const user = await this.userRepository.findByEmail(cleanEmail);
+    if (!user || !user.password) {
+      throw new UnauthorizedException('Invalid platform credentials');
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      throw new UnauthorizedException('Invalid platform credentials');
+    }
+
+    if (user.platformRole !== 'admin' && user.platformRole !== 'support') {
+      throw new ForbiddenException(
+        'This account does not have platform administration privileges',
+      );
+    }
+
+    if (user.status === 'suspended') {
+      throw new ForbiddenException('Platform account is suspended');
+    }
+
+    await this.userRepository.update(user.id, { lastLoginAt: new Date() } as any);
+
+    const payload = {
+      sub: user.id,
+      email: user.email,
+      type: 'platform',
+      platformRole: user.platformRole,
+      isDemo: Boolean(user.isDemo),
+    };
+
+    return {
+      access_token: this.jwtService.sign(payload),
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        platformRole: user.platformRole,
+        isDemo: Boolean(user.isDemo),
+      },
+    };
+  }
+
+  async requestMemberOtp(identifierRaw: string, pass: string) {
+    if (!identifierRaw?.trim()) {
+      throw new BadRequestException('Email or phone identifier is required');
+    }
+    const identifier = identifierRaw.trim().toLowerCase();
+    const user = await this.findUserByIdentifier(identifier);
     if (!user || !user.password) {
       throw new UnauthorizedException('Invalid credentials');
+    }
+
+    if (user.status === 'suspended') {
+      throw new ForbiddenException('Account is suspended');
     }
 
     const isMatch = await bcrypt.compare(pass, user.password);
@@ -42,13 +144,24 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    return this.issueOtp(email, email, 'member_login', 'member');
+    const targetEmail = user.email || identifier;
+    return this.issueOtp(
+      targetEmail,
+      identifier,
+      'member_login',
+      'member',
+      Boolean(user.isDemo),
+    );
   }
 
-  async verifyMemberOtp(email: string, code: string) {
+  async verifyMemberOtp(identifierRaw: string, code: string) {
+    if (!identifierRaw?.trim()) {
+      throw new BadRequestException('Email or phone identifier is required');
+    }
+    const identifier = identifierRaw.trim().toLowerCase();
     try {
       const validOtp = await this.otpRepository.findValidOtp(
-        email,
+        identifier,
         code,
         'member_login',
       );
@@ -56,25 +169,37 @@ export class AuthService {
         throw new UnauthorizedException('Invalid or expired OTP');
       }
 
-      const user = await this.userRepository.findByEmail(email);
+      const user = await this.findUserByIdentifier(identifier);
       if (!user) throw new NotFoundException('User no longer exists');
 
-      await this.otpRepository.deleteByIdentifier(email, 'member_login');
+      await this.otpRepository.deleteByIdentifier(identifier, 'member_login');
+      await this.userRepository.update(user.id, {
+        lastLoginAt: new Date(),
+        isVerified: true,
+      } as any);
 
       await this.notificationRepository.create({
         userId: user.id,
         title: 'Login Successful',
         message: 'You have successfully logged in.',
         type: 'auth',
+        isDemo: Boolean(user.isDemo),
       });
 
-      const payload = { email: user.email, sub: user.id };
+      const payload = {
+        email: user.email,
+        sub: user.id,
+        type: 'member',
+        isDemo: Boolean(user.isDemo),
+      };
       return {
         access_token: this.jwtService.sign(payload),
         user: {
           id: user.id,
           name: user.name,
           email: user.email,
+          phone: user.phone,
+          isDemo: Boolean(user.isDemo),
         },
       };
     } catch (error) {
@@ -88,40 +213,74 @@ export class AuthService {
     }
   }
 
-  async requestOrgOtp(slug: string, passcode: string) {
-    const org = await this.organisationRepository.findBySlug(slug);
+  async requestOrgOtp(slug: string, passcode: string, email?: string) {
+    const org = await this.organisationRepository.findBySlug(slug.trim());
     if (!org) {
       throw new UnauthorizedException('Invalid organisation credentials');
     }
 
-    const isValid = org.passcode
+    if (org.accessStatus === 'suspended') {
+      throw new ForbiddenException(
+        org.accessReason || 'Organisation is currently suspended',
+      );
+    }
+
+    const adminUser = email
+      ? await this.userRepository.findByEmail(email.trim().toLowerCase())
+      : org.createdBy
+        ? await this.userRepository.findById(org.createdBy)
+        : null;
+
+    let isValid = org.passcode
       ? await bcrypt.compare(passcode, org.passcode)
       : false;
+
+    if (!isValid && adminUser?.password) {
+      isValid = await bcrypt.compare(passcode, adminUser.password);
+    }
 
     if (!isValid) {
       throw new UnauthorizedException('Invalid organisation credentials');
     }
 
-    if (!org.createdBy) {
+    if (!adminUser) {
       throw new NotFoundException('Organisation admin not found');
     }
-    const admin = await this.userRepository.findById(org.createdBy);
-    if (!admin) {
-      throw new NotFoundException('Organisation admin not found');
+
+    const membership = await this.memberRepository.findMemberInOrganisation(
+      adminUser.id,
+      org.id,
+    );
+    if (
+      !membership ||
+      !['owner', 'admin', 'treasurer', 'accountant', 'loan_officer', 'moderator', 'auditor'].includes(
+        membership.role,
+      )
+    ) {
+      throw new ForbiddenException(
+        'User does not hold an administrative role in this organisation',
+      );
     }
-    if (!admin.email) {
+
+    if (!adminUser.email) {
       throw new ServiceUnavailableException(
         'Organisation admin has no email address for verification',
       );
     }
 
-    return this.issueOtp(admin.email, slug, 'org_login', 'organization');
+    return this.issueOtp(
+      adminUser.email,
+      org.slug,
+      'org_login',
+      'organization',
+      Boolean(org.isDemo || adminUser.isDemo),
+    );
   }
 
   async verifyOrgOtp(slug: string, code: string) {
     try {
       const validOtp = await this.otpRepository.findValidOtp(
-        slug,
+        slug.trim(),
         code,
         'org_login',
       );
@@ -129,7 +288,7 @@ export class AuthService {
         throw new UnauthorizedException('Invalid or expired OTP');
       }
 
-      const org = await this.organisationRepository.findBySlug(slug);
+      const org = await this.organisationRepository.findBySlug(slug.trim());
       if (!org) throw new NotFoundException('Organisation no longer exists');
 
       if (!org.createdBy) {
@@ -147,28 +306,43 @@ export class AuthService {
         throw new NotFoundException('Organisation admin membership not found');
       }
 
-      await this.otpRepository.deleteByIdentifier(slug, 'org_login');
+      await this.otpRepository.deleteByIdentifier(org.slug, 'org_login');
+      await this.userRepository.update(admin.id, {
+        lastLoginAt: new Date(),
+        isVerified: true,
+      } as any);
 
       await this.notificationRepository.create({
         organisationId: org.id,
         title: 'Organization Login',
         message: `Admin logged into organization ${org.name}.`,
         type: 'auth',
+        isDemo: Boolean(org.isDemo),
       });
 
-      // Issue token for the organisation session
-      const payload = { orgId: org.id, slug: org.slug, type: 'org' };
+      const payload = {
+        orgId: org.id,
+        slug: org.slug,
+        sub: admin.id,
+        memberId: membership.id,
+        role: membership.role,
+        isDemo: Boolean(org.isDemo),
+        type: 'org',
+      };
+
       return {
         access_token: this.jwtService.sign(payload),
         organisation: {
           id: org.id,
           name: org.name,
           slug: org.slug,
+          isDemo: Boolean(org.isDemo),
         },
         official: {
           id: admin.id,
           name: admin.name,
           phone: admin.phone || '',
+          email: admin.email || '',
           memberId: membership.id,
           role: membership.role,
         },
@@ -183,12 +357,58 @@ export class AuthService {
     }
   }
 
+  async requestPasswordOtp(identifierRaw: string) {
+    const identifier = identifierRaw.trim().toLowerCase();
+    const user = await this.findUserByIdentifier(identifier);
+    if (!user || !user.email) {
+      // Avoid leaking whether an account exists, unless demo mode
+      return { message: 'If an account exists, a reset code was sent' };
+    }
+
+    return this.issueOtp(
+      user.email,
+      identifier,
+      'password_reset',
+      'password reset',
+      Boolean(user.isDemo),
+    );
+  }
+
+  async setPassword(identifierRaw: string, code: string, newPassword: string) {
+    const identifier = identifierRaw.trim().toLowerCase();
+    const validOtp = await this.otpRepository.findValidOtp(
+      identifier,
+      code,
+      'password_reset',
+    );
+    if (!validOtp) {
+      throw new UnauthorizedException('Invalid or expired verification code');
+    }
+
+    const user = await this.findUserByIdentifier(identifier);
+    if (!user) {
+      throw new NotFoundException('Account not found');
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await this.userRepository.update(user.id, {
+      password: hashedPassword,
+      isVerified: true,
+      updatedAt: new Date(),
+    } as any);
+    await this.otpRepository.deleteByIdentifier(identifier, 'password_reset');
+
+    return { message: 'Password updated successfully' };
+  }
+
   private async issueOtp(
     email: string,
     identifier: string,
     type: string,
     accountType: string,
+    isDemoAccount: boolean,
   ) {
+    const demoMode = this.isDemoModeEnabled();
     const code = randomInt(100000, 1000000).toString();
     const expiresAt = addMinutes(new Date(), 10);
 
@@ -201,7 +421,7 @@ export class AuthService {
     });
 
     try {
-      await this.otpEmailService.send(email, code, accountType);
+      await this.otpEmailService.send(email, code, accountType, isDemoAccount);
     } catch (error) {
       await this.otpRepository.deleteByIdentifier(identifier, type);
       this.logger.error(
@@ -214,6 +434,15 @@ export class AuthService {
       throw new ServiceUnavailableException(
         'Unable to send the verification code',
       );
+    }
+
+    // Secure Demo OTP mechanism: ONLY exposed when DEMO_MODE=true AND account is explicitly a demo account
+    if (demoMode && isDemoAccount) {
+      return {
+        message: 'Verification code sent (Demo Mode)',
+        demoMode: true,
+        demoOtp: code,
+      };
     }
 
     return { message: 'Verification code sent' };

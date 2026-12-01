@@ -33,10 +33,22 @@ export function LandingFooter() {
                 Pricing
               </Link>
               <Link
+                href="/login"
+                className="text-sm text-white/65 transition-colors hover:text-white"
+              >
+                Member Portal
+              </Link>
+              <Link
                 href="/org/login"
                 className="text-sm text-white/65 transition-colors hover:text-white"
               >
-                Login
+                Org Admin
+              </Link>
+              <Link
+                href="/platform/login"
+                className="text-sm text-white/65 transition-colors hover:text-white"
+              >
+                Platform Admin
               </Link>
             </nav>
           </div>

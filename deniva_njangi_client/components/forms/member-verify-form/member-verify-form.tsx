@@ -32,10 +32,12 @@ import {
 } from '@/components/ui/card';
 import { ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
+import { getDemoOtpHint } from '@/services/auth';
 
 function VerifyFormContent() {
   const searchParams = useSearchParams();
   const identifier = searchParams.get('identifier') || '';
+  const demoHint = getDemoOtpHint(identifier);
 
   const { useMemberVerify } = useAuth();
   const verifyMutation = useMemberVerify();
@@ -73,6 +75,23 @@ function VerifyFormContent() {
         </CardDescription>
       </CardHeader>
       <CardContent className="px-0">
+        {demoHint?.code && (
+          <div className="mb-4 flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <span>
+              Demo Mode OTP:{' '}
+              <strong className="font-mono">{demoHint.code}</strong>
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 bg-white px-2 text-xs"
+              onClick={() => form.setValue('code', demoHint.code)}
+            >
+              Use Code
+            </Button>
+          </div>
+        )}
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <FormField

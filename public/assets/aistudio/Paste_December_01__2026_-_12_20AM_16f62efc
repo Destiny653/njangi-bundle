@@ -1,0 +1,2221 @@
+# AFLOFI — COMPLETE PLATFORM ENHANCEMENT AND IMPLEMENTATION MASTER PROMPT
+
+## Project: AFLOFI (African Local Finance)
+
+**Objective:** Transform the existing AFLOFI application into a fully functional, configurable, multi-tenant financial management SaaS platform for Njangi groups, community savings associations, cooperatives, investment clubs, and other community-based financial organizations.
+
+The objective is not to rebuild the application from scratch. The existing frontend, backend, authentication, navigation, database architecture, and implemented functionality must be inspected and enhanced.
+
+The implementation must be performed in phases, preserving working functionality while completing missing modules, introducing advanced financial automation, and ensuring that all financial operations are accurate, traceable, secure, and configurable.
+
+---
+
+# 1. EXISTING TECHNOLOGY STACK
+
+The application is divided into two repositories:
+
+### Frontend
+- Repository: `deniva_njangi_client`
+- Next.js
+- React
+- TypeScript/JavaScript according to the existing project structure
+- Tailwind CSS
+- Shadcn UI
+- Shared Sidebar components
+- Existing dashboard layouts, sheets, dialogs, tables, forms, and charts.
+
+### Backend
+- Repository: `deniva_njangi_server`
+- NestJS
+- Drizzle ORM
+- PostgreSQL
+- JWT authentication
+- Role-based access control
+- Swagger/OpenAPI documentation.
+
+### Architectural requirements
+- Maintain the existing architecture.
+- Follow the established service, controller, module, DTO, validation, and repository patterns.
+- Use database transactions for financial operations.
+- Implement proper tenant isolation.
+- Maintain consistent API response structures.
+- Use reusable components and shared financial calculation services.
+- Avoid duplicated business logic between frontend and backend.
+- All authoritative financial calculations must happen on the backend.
+- The frontend should display calculated results and provide interactive configuration interfaces.
+- Use migrations for database changes.
+- Never destroy existing data or replace working modules unnecessarily.
+
+Before implementation, inspect both repositories and establish what is already functional, partially implemented, mocked, or missing.
+
+---
+
+# 2. CORE FINANCIAL MODEL
+
+AFLOFI must support multiple financial management structures.
+
+Do not assume that every organization operates the same way.
+
+An organization should be able to create and configure multiple financial products and activities independently.
+
+## 2.1 Financial activity types
+
+Support the following:
+
+1. Rotating savings (traditional Njangi).
+2. Fixed-period savings.
+3. Voluntary savings.
+4. Target-based savings.
+5. Group contributions.
+6. Emergency funds.
+7. Investment contributions.
+8. Loan facilities.
+9. Special-purpose funds.
+10. Welfare and social contributions.
+11. Administrative and membership fees.
+
+Each activity must have its own configuration, rules, schedules, accounts, and reporting capabilities.
+
+## 2.2 Rotating Njangi management
+
+Implement a complete rotating savings system.
+
+Organizations must be able to configure:
+
+- Njangi name.
+- Participating members.
+- Contribution amount.
+- Contribution frequency.
+- Meeting frequency.
+- Total number of participants.
+- Cycle start date.
+- Cycle end date.
+- Beneficiary selection method.
+- Beneficiary order.
+- Number of beneficiaries per session.
+- Contribution deadline.
+- Grace period.
+- Late payment penalties.
+- Missed contribution handling.
+- Replacement beneficiary rules.
+- Cycle completion conditions.
+
+### Beneficiary allocation methods
+
+Support:
+
+- Manually assigned beneficiary order.
+- Random selection.
+- Auction-based selection, if enabled by the organization.
+- Rotational order.
+- Administrator-approved allocation.
+
+### Automatic calculations
+
+The system must automatically calculate:
+
+- Expected contribution per session.
+- Total expected collection.
+- Total actual collection.
+- Outstanding contributions.
+- Amount available for disbursement.
+- Beneficiary payout amount.
+- Number of completed sessions.
+- Remaining sessions.
+- Remaining beneficiaries.
+- Members who have already collected.
+- Members yet to collect.
+- Overall cycle completion percentage.
+
+Example:
+
+An organization has 20 members contributing 10,000 XAF weekly.
+
+Expected weekly collection: 200,000 XAF.
+
+The system should automatically:
+- Generate the 20 weekly sessions.
+- Assign the 20 beneficiaries according to the configured rules.
+- Generate individual contribution obligations.
+- Track every payment.
+- Identify members who have not paid.
+- Calculate the amount available for payout.
+- Record the beneficiary disbursement.
+- Update the beneficiary's status.
+- Move to the next session.
+- Notify relevant members.
+
+A beneficiary must not be marked as paid simply because their turn has arrived. Disbursement must be recorded and confirmed.
+
+Support partial payments and configurable payout deductions where permitted.
+
+### Cycle management
+
+Provide:
+- Draft cycles.
+- Scheduled cycles.
+- Active cycles.
+- Paused cycles.
+- Completed cycles.
+- Cancelled cycles.
+
+Prevent duplicate sessions, duplicate payouts, and invalid beneficiary assignments.
+
+---
+
+# 3. ADVANCED SAVINGS MANAGEMENT
+
+Create a comprehensive savings management engine.
+
+Every organization must be able to create different savings products.
+
+### Savings configuration
+
+Each savings product should support:
+
+- Product name and description.
+- Product category.
+- Contribution amount.
+- Minimum contribution.
+- Maximum contribution.
+- Contribution frequency.
+- Mandatory or voluntary contributions.
+- Minimum savings duration.
+- Withdrawal restrictions.
+- Withdrawal approval requirements.
+- Interest or bonus configuration, where applicable.
+- Penalties.
+- Savings target.
+- Start and maturity dates.
+- Eligible member categories.
+- Automatic contribution reminders.
+
+### Savings accounts
+
+Every member should have individual savings accounts for each applicable fund.
+
+Each account must display:
+
+- Account number.
+- Member information.
+- Fund name.
+- Opening balance.
+- Total deposits.
+- Total withdrawals.
+- Interest earned.
+- Fees.
+- Current balance.
+- Available balance.
+- Pending transactions.
+- Account status.
+- Account activity history.
+
+Support:
+- Deposits.
+- Withdrawals.
+- Transfers between eligible accounts.
+- Account statements.
+- Account freezing.
+- Account closure.
+- Savings maturity.
+
+All account changes must be backed by financial ledger entries.
+
+---
+
+# 4. COMPREHENSIVE LOAN MANAGEMENT ENGINE
+
+This is one of the most important modules.
+
+The existing Loans interface must be completed and connected to a fully functional backend.
+
+Loan configurations must be organization-specific and reusable.
+
+## 4.1 Loan products
+
+Allow administrators to create multiple loan products, for example:
+
+- Emergency loans.
+- Personal loans.
+- Business loans.
+- Short-term loans.
+- Long-term loans.
+- Salary-based loans.
+- Savings-backed loans.
+- Group-guaranteed loans.
+
+Each product must have configurable eligibility and repayment rules.
+
+## 4.2 Loan configuration
+
+Every loan product must support:
+
+- Loan name.
+- Description.
+- Minimum loan amount.
+- Maximum loan amount.
+- Minimum membership duration.
+- Minimum savings balance.
+- Maximum loan-to-savings ratio.
+- Interest calculation method.
+- Interest rate.
+- Processing fee.
+- Insurance fee, if applicable.
+- Administrative fee.
+- Repayment frequency.
+- Minimum repayment duration.
+- Maximum repayment duration.
+- Grace period.
+- Late payment penalties.
+- Early repayment policy.
+- Guarantor requirements.
+- Collateral requirements.
+- Approval workflow.
+- Automatic eligibility rules.
+- Maximum concurrent loans.
+- Currency.
+
+## 4.3 Configurable interest calculation methods
+
+Do not hardcode one loan calculation formula.
+
+Support the following methods:
+
+### A. Flat-rate interest
+
+Interest is calculated on the original principal for the agreed duration.
+
+Formula:
+
+Interest = Principal × Rate × Duration
+
+Total repayment = Principal + Interest + Fees
+
+The duration unit and rate basis must be configurable.
+
+### B. Reducing balance interest
+
+Interest is calculated on the outstanding principal after each repayment.
+
+Interest for a period = Outstanding Principal × Periodic Interest Rate.
+
+The system must recalculate interest after each successful repayment.
+
+### C. Declining balance with fixed installments
+
+Support equal scheduled installments using an amortization calculation.
+
+The system should calculate the installment amount based on:
+- Principal.
+- Periodic interest rate.
+- Number of installments.
+
+### D. Simple interest
+
+Support interest calculated on the original principal without compounding.
+
+### E. Compound interest
+
+Support configurable compounding frequency where legally and contractually permitted.
+
+### F. Zero-interest loans
+
+Support interest-free loans with optional administrative fees.
+
+### G. Custom calculation rules
+
+Provide an extensible calculation engine for future financial products.
+
+All methods must support:
+- Daily rates.
+- Weekly rates.
+- Monthly rates.
+- Annual rates.
+- Configurable day-count conventions where relevant.
+- Currency rounding rules.
+- Decimal precision.
+
+Clearly distinguish the interest rate period from the repayment frequency.
+
+For example, a monthly interest rate must not accidentally be interpreted as a weekly rate.
+
+## 4.4 Repayment schedule generation
+
+When a loan is approved and its terms are finalized, automatically generate its repayment schedule.
+
+Each installment should contain:
+
+- Installment number.
+- Due date.
+- Opening principal balance.
+- Principal amount.
+- Interest amount.
+- Fees.
+- Penalties.
+- Total installment amount.
+- Amount paid.
+- Outstanding amount.
+- Closing principal balance.
+- Payment status.
+
+Statuses:
+- Upcoming.
+- Due.
+- Partially paid.
+- Paid.
+- Overdue.
+- Rescheduled.
+- Waived.
+
+## 4.5 Loan application workflow
+
+Implement:
+
+1. Member submits application.
+2. System checks eligibility.
+3. System calculates estimated repayments.
+4. Member provides guarantors where required.
+5. Guarantors accept or reject.
+6. Application enters approval workflow.
+7. Authorized administrator reviews application.
+8. Administrator approves, rejects, or requests changes.
+9. Approved loan receives finalized terms.
+10. System generates repayment schedule.
+11. Loan is disbursed.
+12. Repayments are recorded automatically.
+13. Loan status is updated.
+14. Loan is closed when all obligations are settled.
+
+## 4.6 Loan status management
+
+Support:
+
+- Draft.
+- Submitted.
+- Under review.
+- Awaiting guarantors.
+- Approved.
+- Rejected.
+- Awaiting disbursement.
+- Active.
+- Partially repaid.
+- Overdue.
+- In default.
+- Restructured.
+- Fully repaid.
+- Written off.
+- Cancelled.
+
+Implement a proper loan status transition service to prevent invalid status changes.
+
+## 4.7 Loan repayments
+
+Support:
+
+- Full repayment.
+- Partial repayment.
+- Scheduled repayment.
+- Advance repayment.
+- Early settlement.
+- Multiple installment payments.
+- Automatic allocation of payments.
+- Manual payment allocation by authorized administrators.
+- Payment reversal.
+- Payment correction with audit history.
+
+Create configurable payment allocation rules.
+
+For example:
+
+1. Outstanding penalties.
+2. Outstanding fees.
+3. Accrued interest.
+4. Principal.
+
+Allow an organization to configure a different allocation priority.
+
+The system must correctly handle:
+- Overpayments.
+- Underpayments.
+- Missed payments.
+- Duplicate payment submissions.
+- Failed payment attempts.
+- Loan rescheduling.
+- Loan restructuring.
+
+Do not silently discard excess payments. Allocate them according to configured rules or retain them as unapplied credit.
+
+## 4.8 Loan monitoring
+
+Provide dashboards showing:
+
+- Total loans issued.
+- Total outstanding principal.
+- Total interest outstanding.
+- Total interest collected.
+- Total repayments received.
+- Overdue loans.
+- Loans approaching due dates.
+- Defaulted loans.
+- Repayment collection rate.
+- Portfolio at risk.
+- Loan recovery rate.
+
+Calculate portfolio-at-risk using a configurable overdue threshold and a clearly documented denominator.
+
+Provide aging reports:
+- 1–7 days overdue.
+- 8–30 days overdue.
+- 31–60 days overdue.
+- 61–90 days overdue.
+- Above 90 days overdue.
+
+---
+
+# 5. COMPLETE FINANCIAL ACCOUNTING ENGINE
+
+Introduce a centralized accounting engine.
+
+Do not manage money using isolated balance fields alone.
+
+Implement a double-entry accounting ledger.
+
+## 5.1 Chart of accounts
+
+Every organization should have a configurable chart of accounts.
+
+Support categories such as:
+
+### Assets
+- Cash.
+- Bank accounts.
+- Mobile money balances.
+- Member receivables.
+- Loan principal receivable.
+- Interest receivable.
+- Other receivables.
+
+### Liabilities
+- Member savings.
+- Njangi contribution obligations.
+- Payable beneficiary funds.
+- Unallocated deposits.
+- Other payables.
+
+### Equity and funds
+- Organization capital.
+- Retained surplus.
+- Accumulated reserves.
+- Restricted funds.
+
+### Income
+- Loan interest income.
+- Administrative fees.
+- Membership fees.
+- Penalties.
+- Other income.
+
+### Expenses
+- Operating expenses.
+- Bank charges.
+- Mobile money charges.
+- Loan impairment expenses.
+- Administrative expenses.
+
+The chart of accounts must be configurable and extensible.
+
+## 5.2 Double-entry ledger
+
+Every financial event must generate balanced debit and credit entries.
+
+Examples:
+
+Member deposits:
+- Debit: Cash/Bank/Mobile Money.
+- Credit: Member Savings Liability.
+
+Loan disbursement:
+- Debit: Loan Principal Receivable.
+- Credit: Cash/Bank.
+
+Loan principal repayment:
+- Debit: Cash/Bank.
+- Credit: Loan Principal Receivable.
+
+Loan interest collection:
+- Debit: Cash/Bank.
+- Credit: Interest Income or Interest Receivable, depending on the accounting policy.
+
+Beneficiary payout:
+- Debit: Njangi Payable.
+- Credit: Cash/Bank.
+
+Each journal entry must have:
+- Unique reference.
+- Organization ID.
+- Transaction date.
+- Posting date.
+- Description.
+- Source transaction.
+- Debit entries.
+- Credit entries.
+- Creator.
+- Approval information.
+- Reversal reference where applicable.
+
+Enforce the accounting equation:
+
+Total debits = Total credits.
+
+Posted journal entries must be immutable.
+
+Corrections must use reversal and replacement entries instead of destructive updates.
+
+## 5.3 Financial periods
+
+Support:
+- Daily accounting periods.
+- Monthly periods.
+- Quarterly periods.
+- Annual financial periods.
+
+Provide period closing, reopening with authorization, and financial year configuration.
+
+---
+
+# 6. TRANSACTION MANAGEMENT ENHANCEMENT
+
+Enhance the existing Transactions module into a complete financial transaction management system.
+
+Support transaction types:
+
+- Deposits.
+- Withdrawals.
+- Contributions.
+- Savings.
+- Loan disbursements.
+- Loan repayments.
+- Beneficiary payouts.
+- Transfers.
+- Fees.
+- Penalties.
+- Adjustments.
+- Refunds.
+- Reversals.
+- Interest payments.
+- Administrative expenses.
+
+Payment channels:
+
+- Physical cash.
+- Mobile Money.
+- Bank transfer.
+- Online payment.
+- Internal transfer.
+- Other configurable channels.
+
+Every transaction must include:
+- Unique transaction reference.
+- Organization.
+- Member.
+- Financial product.
+- Source account.
+- Destination account, where applicable.
+- Amount.
+- Currency.
+- Payment method.
+- Date.
+- Status.
+- Recorded by.
+- Approved by.
+- Supporting documents.
+- Description.
+- Related session or loan reference.
+
+Implement:
+- Transaction approval.
+- Transaction verification.
+- Transaction reversal.
+- Transaction reconciliation.
+- Bulk import.
+- Bulk transaction recording.
+- Duplicate detection.
+- Search and advanced filters.
+- Export to CSV, Excel, and PDF.
+
+Transaction statuses:
+- Pending.
+- Processing.
+- Successful.
+- Failed.
+- Reversed.
+- Cancelled.
+
+A transaction must not update an account balance until it reaches the appropriate posted state.
+
+---
+
+# 7. AUTOMATION AND FINANCIAL INTELLIGENCE
+
+Reduce the amount of manual work required by administrators.
+
+Introduce a centralized automation engine.
+
+## 7.1 Automated financial calculations
+
+Automatically calculate and update:
+
+- Member balances.
+- Total contributions.
+- Outstanding contributions.
+- Expected collections.
+- Available cash.
+- Loan balances.
+- Interest accrued.
+- Upcoming installments.
+- Overdue installments.
+- Late payment penalties.
+- Savings targets.
+- Fund performance.
+- Beneficiary eligibility.
+- Cycle completion.
+- Member financial summaries.
+
+All calculations must be based on authoritative transaction and accounting records.
+
+## 7.2 Scheduled background jobs
+
+Implement background jobs for:
+
+- Generating upcoming sessions.
+- Generating contribution obligations.
+- Calculating upcoming repayment dates.
+- Detecting overdue loans.
+- Applying configured penalties.
+- Sending payment reminders.
+- Sending meeting reminders.
+- Updating loan aging information.
+- Generating recurring reports.
+- Detecting incomplete financial operations.
+- Sending maturity notifications.
+
+Use a reliable background job mechanism appropriate for the existing backend architecture.
+
+Jobs must be idempotent so that repeated execution cannot create duplicate financial records.
+
+## 7.3 Automated alerts
+
+Generate notifications for:
+
+- Contribution due.
+- Contribution overdue.
+- Successful payment.
+- Failed payment.
+- Njangi session approaching.
+- Beneficiary turn approaching.
+- Beneficiary payout completed.
+- Loan application received.
+- Loan application approved.
+- Loan application rejected.
+- Guarantor request received.
+- Repayment approaching.
+- Repayment overdue.
+- Loan fully repaid.
+- Savings target reached.
+- Withdrawal request received.
+- Account balance changes.
+- Organization policy changes.
+
+Provide email, SMS, and in-app notification channels, subject to organization configuration and available integrations.
+
+## 7.4 Activity updates
+
+Introduce an organization-wide activity feed.
+
+Examples:
+
+- John deposited 10,000 XAF.
+- Mary completed a loan repayment.
+- Peter's loan application was approved.
+- A Njangi session was completed.
+- 200,000 XAF was disbursed to a beneficiary.
+- A member missed a scheduled contribution.
+- An administrator updated a loan policy.
+
+Every activity must have a timestamp, actor, event type, organization, and related record.
+
+---
+
+# 8. MEMBER FINANCIAL MANAGEMENT
+
+Enhance the member management module.
+
+Each member should have a complete financial profile.
+
+### Member profile
+
+- Personal information.
+- Member code.
+- Contact information.
+- Profile photograph.
+- Membership date.
+- Membership status.
+- Verification status.
+- Assigned roles.
+- Associated groups.
+- Emergency contact.
+- Next of kin, where required.
+- Supporting documents.
+
+### Financial profile
+
+- Total savings.
+- Total contributions.
+- Current balances.
+- Active loans.
+- Outstanding loan principal.
+- Interest obligations.
+- Repayment history.
+- Contribution compliance.
+- Njangi participation.
+- Beneficiary history.
+- Outstanding penalties.
+- Financial activity timeline.
+
+### Member statements
+
+Allow members and authorized administrators to generate:
+
+- Savings statements.
+- Contribution statements.
+- Loan statements.
+- Repayment schedules.
+- General account statements.
+- Annual financial summaries.
+
+Support downloadable PDF statements.
+
+---
+
+# 9. MEMBER PORTAL ENHANCEMENT
+
+The existing Member Portal must become a comprehensive self-service financial portal.
+
+## Member Portal Navigation
+
+### Overview
+- Total savings.
+- Total contributions.
+- Available balances.
+- Active loan balance.
+- Upcoming repayments.
+- Upcoming contributions.
+- Recent transactions.
+- Financial activity timeline.
+- Personalized alerts.
+
+### My Accounts
+- List all member accounts.
+- View individual balances.
+- View account numbers.
+- Deposit history.
+- Withdrawal history.
+- Account statements.
+
+### My Savings
+- Active savings products.
+- Savings targets.
+- Contribution progress.
+- Savings maturity dates.
+- Withdrawal requests.
+- Savings history.
+
+### My Njangi
+- Participating Njangi groups.
+- Current cycle.
+- Contribution amount.
+- Contribution history.
+- Beneficiary position.
+- Expected collection date.
+- Session calendar.
+- Members' cycle progress.
+- Outstanding contributions.
+
+### My Loans
+- Apply for a loan.
+- View eligibility.
+- View loan products.
+- Calculate estimated repayment.
+- View application status.
+- View guarantor requests.
+- View approved loan details.
+- View repayment schedule.
+- Record repayment.
+- Download loan statements.
+
+### Transactions
+- Transaction history.
+- Search and filters.
+- Payment receipts.
+- Transaction details.
+- Transaction references.
+
+### Notifications
+- Financial alerts.
+- Approval updates.
+- Payment reminders.
+- Group announcements.
+
+### Profile and Security
+- Update profile.
+- Change password.
+- Manage login security.
+- View active sessions.
+- Update contact information.
+
+Members must only see financial information they are authorized to access.
+
+---
+
+# 10. ORGANIZATION ADMINISTRATION DASHBOARD
+
+Enhance the existing `/app` dashboard into a complete financial operations dashboard.
+
+The dashboard should present an accurate overview of the organization's financial health.
+
+## Dashboard KPIs
+
+- Total organization assets.
+- Total cash available.
+- Total member savings.
+- Total contributions.
+- Total outstanding loans.
+- Total loans issued.
+- Total repayments collected.
+- Total interest income.
+- Total expenses.
+- Total liabilities.
+- Net financial position.
+- Number of active members.
+- Active savings accounts.
+- Active loan accounts.
+- Active Njangi cycles.
+- Pending transactions.
+- Overdue loans.
+
+Avoid presenting accounting balances as available cash. Display available liquidity separately from restricted funds, receivables, and outstanding obligations.
+
+## Dashboard visualizations
+
+- Monthly contribution trends.
+- Savings growth.
+- Loan disbursement trends.
+- Loan repayment trends.
+- Income versus expenses.
+- Fund distribution.
+- Cash flow.
+- Loan portfolio performance.
+- Member participation.
+- Outstanding obligations.
+
+## Operational widgets
+
+- Upcoming Njangi sessions.
+- Today's transactions.
+- Pending approvals.
+- Overdue repayments.
+- Members with outstanding contributions.
+- Upcoming beneficiary payouts.
+- Recent activities.
+- Financial alerts.
+
+Provide filters by:
+- Financial year.
+- Month.
+- Fund.
+- Financial product.
+- Member.
+- Transaction type.
+
+---
+
+# 11. ORGANIZATION SETTINGS AND CONFIGURATION ENGINE
+
+The system must be highly configurable.
+
+Organizations must not require code changes to modify their financial rules.
+
+Enhance `/app/settings` with the following sections.
+
+## General Settings
+- Organization name.
+- Logo.
+- Address.
+- Contact information.
+- Registration details.
+- Currency.
+- Timezone.
+- Date format.
+- Financial year.
+- Default language.
+
+## Organization Structure
+- Departments.
+- Branches.
+- Committees.
+- Groups.
+- Membership categories.
+- Member limits.
+
+## Financial Settings
+- Default currency.
+- Decimal precision.
+- Rounding rules.
+- Accounting methods.
+- Fiscal periods.
+- Chart of accounts.
+- Transaction approval policies.
+- Minimum transaction amounts.
+- Maximum transaction amounts.
+- Cash handling rules.
+
+## Savings Policies
+- Default contribution frequency.
+- Minimum contribution.
+- Maximum contribution.
+- Withdrawal restrictions.
+- Penalties.
+- Savings interest.
+- Savings approval policies.
+
+## Njangi Policies
+- Default cycle frequency.
+- Beneficiary selection.
+- Session generation.
+- Late payment rules.
+- Contribution grace periods.
+- Payout deductions.
+- Cycle completion conditions.
+
+## Loan Policies
+- Interest calculation methods.
+- Interest rates.
+- Rate basis.
+- Repayment frequency.
+- Loan fees.
+- Grace periods.
+- Late payment penalties.
+- Guarantor requirements.
+- Collateral requirements.
+- Approval workflows.
+- Early repayment rules.
+- Restructuring policies.
+- Maximum loan exposure.
+- Loan eligibility.
+
+## Payments
+- Cash.
+- Mobile Money.
+- Bank transfers.
+- Payment provider configurations.
+- Payment reconciliation.
+- Payment references.
+- Payment notifications.
+
+## Notifications
+- Email.
+- SMS.
+- In-app.
+- Automated reminders.
+- Notification templates.
+- Notification preferences.
+
+## Security and Access
+- Role management.
+- Permissions.
+- Approval limits.
+- Session management.
+- Login policies.
+- Passcode policies.
+- KYC requirements.
+- Audit logging.
+
+Configuration changes must be versioned, audited, and applied according to effective dates.
+
+Existing loans and completed transactions must retain their original contractual terms when future policies change.
+
+---
+
+# 12. ORGANIZATION ROLE AND PERMISSION MANAGEMENT
+
+Replace simplistic role checks with granular permission-based access control.
+
+Default roles:
+
+### Organization Owner
+- Full organization access.
+- Manage settings.
+- Manage administrators.
+- Manage financial policies.
+- Manage all financial products.
+- View all reports.
+
+### Administrator
+- Manage day-to-day operations.
+- Manage members.
+- Manage funds.
+- Manage transactions.
+- Manage loans.
+- Manage sessions.
+
+### Treasurer
+- Manage financial transactions.
+- Record deposits.
+- Record withdrawals.
+- Manage disbursements.
+- View financial reports.
+- Reconcile accounts.
+
+### Accountant
+- Manage accounting records.
+- Manage journals.
+- Manage chart of accounts.
+- Generate financial statements.
+- Reconcile accounts.
+
+### Loan Officer
+- Review loan applications.
+- Evaluate eligibility.
+- Prepare recommendations.
+- Manage repayment monitoring.
+
+### Moderator
+- Manage members.
+- Manage meetings.
+- Assist with contribution tracking.
+
+### Auditor
+- Read-only financial access.
+- View audit trails.
+- View transaction records.
+- Generate audit reports.
+
+### Member
+- Access personal financial information.
+- Participate in savings and Njangi.
+- Apply for loans.
+- View personal transactions.
+
+Implement:
+- Custom roles.
+- Custom permissions.
+- Module-level permissions.
+- Action-level permissions.
+- Financial approval limits.
+- Maker-checker approval workflows.
+- Separation of duties.
+
+Never allow a user to approve their own transaction when the configured policy requires independent approval.
+
+---
+
+# 13. PLATFORM ADMINISTRATION DASHBOARD — MULTI-TENANT SAAS
+
+Create a completely separate platform administration area.
+
+Suggested route:
+
+`/platform`
+
+API prefix:
+
+`/api/v1/platform`
+
+This dashboard is for AFLOFI platform operators, not organization administrators.
+
+It must be protected by PlatformAdminGuard and separate platform-level permissions.
+
+## Platform Sidebar
+
+### 1. Overview
+`/platform`
+
+Display:
+- Total organizations.
+- Active organizations.
+- Pending organizations.
+- Suspended organizations.
+- Restricted organizations.
+- Total registered members.
+- Total active users.
+- Total platform transactions.
+- Total loan accounts across organizations.
+- Organization growth.
+- User growth.
+- Recent platform activities.
+- System health.
+
+### 2. Organizations
+`/platform/organizations`
+
+Manage all registered organizations.
+
+Features:
+- Organization directory.
+- Search and filters.
+- Organization details.
+- Organization verification.
+- Approve or reject registration.
+- Activate organization.
+- Restrict organization.
+- Suspend organization.
+- Restore organization.
+- Archive organization.
+- View organization subscription.
+- View organization statistics.
+- View organization administrators.
+- View organization activity.
+
+Provide organization detail tabs:
+
+- Overview.
+- Members.
+- Financial statistics.
+- Subscription.
+- Administrators.
+- Activity logs.
+- Configuration.
+- Security.
+
+Platform administrators must not automatically gain unrestricted access to private member financial records. Provide explicit, permission-controlled support access with audit logging.
+
+### 3. Subscriptions and Billing
+`/platform/subscriptions`
+
+Implement SaaS subscription management.
+
+Features:
+- Free plans.
+- Basic plans.
+- Professional plans.
+- Enterprise plans.
+- Custom plans.
+
+Configurable limits:
+- Maximum members.
+- Maximum administrators.
+- Number of funds.
+- Number of financial products.
+- Storage limits.
+- Report generation limits.
+- Available integrations.
+- Premium features.
+
+Support:
+- Trial periods.
+- Subscription upgrades.
+- Downgrades.
+- Renewals.
+- Expiration.
+- Grace periods.
+- Payment history.
+- Invoices.
+- Subscription suspension.
+- Subscription cancellation.
+
+Enforce plan entitlements through the backend, not merely by hiding frontend navigation.
+
+### 4. Platform Users
+`/platform/users`
+
+Manage platform administrators and authorized support personnel.
+
+Features:
+- Invite administrator.
+- Assign platform roles.
+- Grant permissions.
+- Revoke permissions.
+- Suspend platform accounts.
+- View activity history.
+- Manage authentication security.
+
+### 5. Platform Transactions
+`/platform/transactions`
+
+Provide platform-wide operational monitoring.
+
+Display:
+- Transaction volume.
+- Failed payment attempts.
+- Payment provider status.
+- Integration health.
+- Payment reconciliation status.
+
+Do not mix platform subscription payments with the organizations' internal financial transactions.
+
+### 6. System Monitoring
+`/platform/monitoring`
+
+Display:
+- API health.
+- Database health.
+- Background job status.
+- Failed jobs.
+- Queue statistics.
+- Email delivery status.
+- SMS delivery status.
+- Storage usage.
+- System errors.
+- Performance metrics.
+
+### 7. Audit Logs
+`/platform/audit-logs`
+
+Track:
+- Organization creation.
+- Organization suspension.
+- Subscription changes.
+- Administrator actions.
+- Permission changes.
+- Platform configuration changes.
+- Support access.
+- Security events.
+
+### 8. Platform Settings
+`/platform/settings`
+
+Configure:
+- Platform branding.
+- Global defaults.
+- Subscription plans.
+- Default organization policies.
+- Payment providers.
+- Email providers.
+- SMS providers.
+- Security policies.
+- System maintenance settings.
+
+### 9. Support and Assistance
+`/platform/support`
+
+Provide:
+- Support tickets.
+- Organization inquiries.
+- Technical issue tracking.
+- Support assignments.
+- Ticket status.
+- Resolution history.
+
+### 10. Platform Notifications
+`/platform/notifications`
+
+Provide global system notifications, alerts, subscription warnings, security alerts, and system announcements.
+
+---
+
+# 14. MULTI-TENANT ARCHITECTURE AND SECURITY
+
+This is a critical requirement.
+
+AFLOFI must securely isolate all organizations.
+
+Every organization-owned record must be associated with the correct organization.
+
+Implement:
+- Tenant-aware database queries.
+- Organization-scoped authentication.
+- Organization-scoped authorization.
+- Tenant-aware background jobs.
+- Tenant-aware notifications.
+- Tenant-aware file storage.
+- Tenant-aware reports.
+- Tenant-aware caching.
+- Tenant-aware exports.
+
+Never trust an organization ID supplied by the frontend without validating the authenticated user's access.
+
+Prevent:
+- Cross-organization data access.
+- Cross-organization account lookups.
+- Cross-organization loan access.
+- Cross-organization transaction access.
+- Cross-organization file access.
+- Unauthorized organization switching.
+
+Consider PostgreSQL Row-Level Security as an additional isolation layer where appropriate.
+
+Ensure platform-level access is explicitly separated from organization-level access.
+
+---
+
+# 15. NOTIFICATIONS AND COMMUNICATION SYSTEM
+
+Create a centralized notification service.
+
+Support:
+- In-app notifications.
+- Email notifications.
+- SMS notifications.
+- Push notifications as a future extension.
+
+Notification templates should be configurable.
+
+Provide:
+- Notification categories.
+- Priority.
+- Read/unread status.
+- Delivery status.
+- Retry mechanism.
+- Notification history.
+- User preferences.
+
+For financial transactions, notifications should include references and appropriate summaries without exposing sensitive information.
+
+Implement real-time updates using WebSockets or an appropriate existing real-time infrastructure.
+
+Dashboard updates should reflect relevant financial activity without requiring manual page refreshes.
+
+---
+
+# 16. FINANCIAL REPORTING AND ANALYTICS
+
+Complete the existing Reports module.
+
+Provide the following reports:
+
+### Organization Reports
+- Financial position.
+- Income statement.
+- Cash flow statement.
+- Trial balance.
+- General ledger.
+- Journal report.
+- Balance sheet.
+- Account balances.
+- Fund performance.
+- Financial activity report.
+
+### Savings Reports
+- Total savings.
+- Member savings.
+- Contribution history.
+- Outstanding contributions.
+- Savings growth.
+- Withdrawal reports.
+- Savings maturity.
+
+### Njangi Reports
+- Active cycles.
+- Completed cycles.
+- Session collections.
+- Beneficiary payouts.
+- Outstanding contributions.
+- Member participation.
+- Cycle performance.
+
+### Loan Reports
+- Loan portfolio.
+- Loan disbursements.
+- Repayment history.
+- Outstanding principal.
+- Interest collected.
+- Interest outstanding.
+- Overdue loans.
+- Defaulted loans.
+- Loan aging.
+- Portfolio at risk.
+
+### Member Reports
+- Member financial statements.
+- Contribution compliance.
+- Savings performance.
+- Loan exposure.
+- Member activity.
+
+### Administrative Reports
+- User activity.
+- Approval history.
+- Transaction history.
+- Audit logs.
+
+Reports must support:
+- Date filtering.
+- Financial year filtering.
+- Fund filtering.
+- Member filtering.
+- Product filtering.
+- CSV export.
+- Excel export.
+- PDF export.
+- Print-friendly layouts.
+
+Financial reports must be generated from the accounting ledger and reconciled transaction data, not independently maintained dashboard counters.
+
+---
+
+# 17. DOCUMENTS AND RECEIPTS
+
+Introduce a document management module.
+
+Support:
+- Transaction receipts.
+- Deposit slips.
+- Withdrawal receipts.
+- Loan agreements.
+- Loan application documents.
+- Guarantor agreements.
+- Repayment receipts.
+- Member statements.
+- Financial reports.
+- Organization documents.
+
+Generate unique, verifiable references.
+
+Provide downloadable PDF documents with:
+- Organization logo.
+- Organization details.
+- Document number.
+- Date.
+- Relevant member details.
+- Transaction information.
+- Amount and currency.
+- Authorized signatures or approval information where applicable.
+
+Store documents securely with tenant-scoped access controls.
+
+---
+
+# 18. PAYMENT INTEGRATIONS
+
+Create a payment integration architecture that supports multiple providers.
+
+The system should be extensible for:
+- MTN Mobile Money.
+- Orange Money.
+- Bank transfer integrations.
+- Other supported payment gateways.
+
+Do not assume that payment providers are already configured.
+
+Implement provider adapters, webhook verification, payment status tracking, reconciliation, retry handling, and duplicate prevention.
+
+Support both:
+- Manual payment recording.
+- Automated payment confirmation.
+
+Never mark a payment as successful merely because a frontend request was submitted.
+
+---
+
+# 19. NAVIGATION SIDEBAR ENHANCEMENTS
+
+Maintain three distinct navigation contexts.
+
+## A. Organization Admin Sidebar
+
+Route prefix: `/app`
+
+Header:
+- AFLOFI logo.
+- Organization name.
+- Organization plan.
+- Team/organization switcher where applicable.
+- Quick transaction action.
+- Active session indicator.
+
+### Main Navigation
+
+**1. Overview**
+`/app`
+
+Financial dashboard, KPIs, operational alerts, recent activities, and upcoming sessions.
+
+**2. Calendar**
+`/app/calendar` or preserve the existing `/app` calendar implementation.
+
+Manage meetings, contribution dates, sessions, and financial schedules.
+
+**3. Members**
+`/app/members`
+
+Member directory, registration, verification, roles, financial profiles, member statements, and member activity.
+
+**4. Funds**
+`/app/funds`
+
+Create and manage financial funds, savings products, Njangi funds, and fund accounts.
+
+**5. Savings**
+`/app/savings`
+
+Manage savings products, individual savings accounts, targets, deposits, withdrawals, and maturity.
+
+**6. Njangi**
+`/app/njangi`
+
+Manage rotating savings groups, cycles, beneficiary allocation, sessions, collections, and payouts.
+
+**7. Loans**
+`/app/loans`
+
+Loan products, applications, approvals, disbursements, repayments, loan schedules, and portfolio monitoring.
+
+**8. Transactions**
+`/app/transactions`
+
+Complete financial transaction ledger, payment recording, bulk operations, approvals, and reversals.
+
+**9. Disbursements**
+`/app/disbursements`
+
+Beneficiary payouts, loan disbursements, withdrawal approvals, and payout rules.
+
+**10. Accounting**
+`/app/accounting`
+
+Chart of accounts, journal entries, general ledger, trial balance, financial periods, and reconciliation.
+
+**11. Reports**
+`/app/reports`
+
+Financial statements, fund reports, loan reports, savings reports, and member analytics.
+
+**12. Approvals**
+`/app/approvals`
+
+Centralized pending transaction approvals, loan approvals, withdrawals, disbursements, and administrative requests.
+
+**13. Activity Logs**
+`/app/activity`
+
+Organization activity timeline, financial events, administrative changes, and audit records.
+
+**14. Settings**
+`/app/settings`
+
+Organization details, policies, financial configuration, loan configuration, payment settings, notification settings, users, roles, and permissions.
+
+### Dynamic Fund Navigation
+
+A separate sidebar group called **Funds & Accounts** should dynamically display the organization's configured funds.
+
+Each fund should have:
+- Direct details link.
+- Account overview.
+- Member accounts.
+- Transaction history.
+- Fund performance.
+
+Only display actions that have functional implementations.
+
+### Sidebar Footer
+
+Display:
+- Current administrator identity.
+- Profile.
+- Account settings.
+- Notifications.
+- Help and support.
+- Logout.
+
+Retain the existing collapsible icon mode and active navigation indicators.
+
+## B. Member Portal Sidebar
+
+Route prefix: `/portal/[orgId]`
+
+Header:
+- AFLOFI branding.
+- Organization name.
+- Member identity.
+
+### Member Navigation
+
+**1. Overview**
+`/portal/[orgId]/dashboard?tab=overview`
+
+Personal financial summary.
+
+**2. My Accounts**
+`/portal/[orgId]/dashboard?tab=accounts`
+
+Personal account balances and account statements.
+
+**3. My Savings**
+Savings products, goals, contributions, and withdrawals.
+
+**4. My Njangi**
+Njangi participation, cycle progress, contribution obligations, and beneficiary position.
+
+**5. My Loans**
+Loan applications, active loans, repayment schedules, and settlement.
+
+**6. Transactions**
+`/portal/[orgId]/dashboard?tab=transactions`
+
+Personal transaction history and receipts.
+
+**7. Notifications**
+Financial and organizational alerts.
+
+**8. Profile and Security**
+Personal information and account security.
+
+Footer:
+- Member profile.
+- Organization switcher.
+- Settings.
+- Help.
+- Logout.
+
+## C. Platform Administration Sidebar
+
+Route prefix: `/platform`
+
+**1. Overview** — `/platform`
+
+**2. Organizations** — `/platform/organizations`
+
+**3. Subscriptions** — `/platform/subscriptions`
+
+**4. Platform Users** — `/platform/users`
+
+**5. Transactions** — `/platform/transactions`
+
+**6. Monitoring** — `/platform/monitoring`
+
+**7. Audit Logs** — `/platform/audit-logs`
+
+**8. Support** — `/platform/support`
+
+**9. Notifications** — `/platform/notifications`
+
+**10. Settings** — `/platform/settings`
+
+This sidebar must use a completely separate layout and access-control mechanism.
+
+## Shared Header
+
+Enhance the existing DashboardHeader with:
+
+- Sidebar trigger.
+- Dynamic breadcrumbs.
+- Organization switcher where applicable.
+- Global search.
+- Notifications.
+- Pending approval indicator.
+- Current financial period indicator.
+- User menu.
+
+---
+
+# 20. SEARCH AND GLOBAL NAVIGATION
+
+Introduce a global search system.
+
+Authorized users should be able to search for:
+- Members.
+- Member codes.
+- Account numbers.
+- Transaction references.
+- Loan references.
+- Njangi sessions.
+- Funds.
+- Financial products.
+- Receipts.
+
+Search results must respect user permissions and tenant boundaries.
+
+Provide advanced filters and pagination on large datasets.
+
+---
+
+# 21. DATABASE AND BACKEND IMPLEMENTATION
+
+Inspect the current Drizzle schema before designing additional tables.
+
+Extend the schema using properly normalized entities.
+
+Potential additional entities include:
+
+- organization_settings
+- organization_branches
+- organization_roles
+- permissions
+- role_permissions
+- financial_products
+- savings_products
+- savings_accounts
+- savings_transactions
+- njangi_groups
+- njangi_cycles
+- njangi_participants
+- njangi_sessions
+- beneficiary_allocations
+- contribution_obligations
+- loan_products
+- loans
+- loan_guarantors
+- loan_repayments
+- loan_repayment_schedules
+- loan_rescheduling
+- loan_fees
+- chart_of_accounts
+- journal_entries
+- journal_entry_lines
+- financial_periods
+- bank_accounts
+- payment_providers
+- payment_attempts
+- reconciliations
+- transaction_approvals
+- notification_templates
+- notification_deliveries
+- activity_logs
+- document_records
+- subscription_plans
+- organization_subscriptions
+- platform_users
+- platform_audit_logs
+- support_tickets
+
+These are proposed entities, not instructions to duplicate existing tables. Reuse existing models whenever possible.
+
+### Backend modules
+
+Organize functionality into cohesive NestJS modules:
+
+- OrganizationsModule
+- MembersModule
+- FundsModule
+- SavingsModule
+- NjangiModule
+- LoansModule
+- TransactionsModule
+- DisbursementsModule
+- AccountingModule
+- PaymentsModule
+- ApprovalsModule
+- ReportsModule
+- NotificationsModule
+- DocumentsModule
+- ActivityModule
+- SubscriptionsModule
+- PlatformModule
+- MonitoringModule
+- SupportModule
+
+Implement proper:
+- Controllers.
+- Services.
+- DTOs.
+- Validation.
+- Authorization.
+- Database transactions.
+- Error handling.
+- API documentation.
+
+Complete existing stubbed LoanController and ReportController functionality.
+
+Do not leave endpoints returning hardcoded placeholder metrics.
+
+---
+
+# 22. SECURITY, AUDITABILITY AND FINANCIAL INTEGRITY
+
+Implement:
+
+- Secure password hashing.
+- JWT access and refresh token management.
+- OTP verification.
+- Rate limiting.
+- Authentication throttling.
+- Role and permission checks.
+- Tenant isolation.
+- Input validation.
+- Webhook signature verification.
+- Secure file access.
+- Audit logging.
+- Sensitive data protection.
+
+Financial operations must support:
+- Database transactions.
+- Idempotency keys.
+- Unique references.
+- Concurrency protection.
+- Reversal entries.
+- Approval workflows.
+- Immutable posted records.
+
+Use appropriate decimal or fixed-precision numeric types for financial amounts.
+
+Never use floating-point arithmetic for authoritative monetary calculations.
+
+Do not calculate account balances from arbitrary frontend state.
+
+Maintain a complete history of important financial and configuration changes.
+
+---
+
+# 23. IMPLEMENTATION PHASES
+
+Execute the enhancement in the following phases.
+
+Do not attempt to implement everything in one uncontrolled change.
+
+Each phase must be completed, tested, and documented before proceeding.
+
+## PHASE 0 — CODEBASE AUDIT AND IMPLEMENTATION PLAN
+
+Inspect both repositories.
+
+Identify:
+- Existing routes.
+- Existing navigation components.
+- Existing database tables.
+- Existing API endpoints.
+- Existing services.
+- Existing authentication.
+- Existing financial calculations.
+- Existing organization scoping.
+- Existing frontend components.
+- Existing placeholder implementations.
+- Existing incomplete integrations.
+
+Produce a functionality audit categorizing each feature as:
+
+1. Fully functional.
+2. Partially implemented.
+3. Frontend only.
+4. Backend only.
+5. Mocked or placeholder.
+6. Completely missing.
+
+Create a dependency-aware implementation plan.
+
+Do not modify working functionality during the audit.
+
+## PHASE 1 — DATABASE AND MULTI-TENANT FOUNDATION
+
+- Review and normalize the database schema.
+- Complete tenant isolation.
+- Establish common financial references.
+- Implement granular permissions.
+- Add audit logging.
+- Introduce safe database migrations.
+- Establish common financial utilities.
+- Implement idempotency and concurrency controls.
+
+Deliverable: secure, tenant-aware financial infrastructure.
+
+## PHASE 2 — CENTRALIZED ACCOUNTING ENGINE
+
+- Implement chart of accounts.
+- Implement double-entry bookkeeping.
+- Implement journal entries.
+- Implement account balances.
+- Implement financial periods.
+- Implement reversals.
+- Implement reconciliation foundations.
+
+Deliverable: reliable financial record-keeping infrastructure.
+
+## PHASE 3 — FUNDS, SAVINGS AND NJANGI ENGINE
+
+- Complete fund management.
+- Implement savings products.
+- Implement individual accounts.
+- Implement savings transactions.
+- Implement rotating Njangi cycles.
+- Implement automatic session generation.
+- Implement beneficiary allocation.
+- Implement contribution obligations.
+- Implement payout recording.
+- Implement cycle monitoring.
+
+Deliverable: fully operational savings and rotating contribution management.
+
+## PHASE 4 — LOAN MANAGEMENT ENGINE
+
+- Complete loan products.
+- Implement configurable interest calculation.
+- Implement loan eligibility.
+- Implement guarantor workflows.
+- Implement approval processes.
+- Implement disbursements.
+- Generate repayment schedules.
+- Implement payment allocation.
+- Implement overdue detection.
+- Implement penalties.
+- Implement loan restructuring.
+- Implement loan settlement.
+- Implement loan monitoring.
+
+Create comprehensive automated tests for every interest calculation method.
+
+Deliverable: complete configurable loan management.
+
+## PHASE 5 — TRANSACTION AND PAYMENT MANAGEMENT
+
+- Complete transaction management.
+- Implement payment channels.
+- Implement transaction approvals.
+- Implement bulk transactions.
+- Implement payment reconciliation.
+- Implement transaction reversals.
+- Implement receipt generation.
+- Implement payment provider architecture.
+
+Deliverable: complete transaction processing.
+
+## PHASE 6 — AUTOMATION AND NOTIFICATION ENGINE
+
+- Implement background job infrastructure.
+- Automate recurring contribution obligations.
+- Automate repayment monitoring.
+- Automate overdue detection.
+- Automate reminders.
+- Automate applicable penalties.
+- Implement activity feeds.
+- Implement real-time dashboard updates.
+- Implement notification delivery and retry mechanisms.
+
+Deliverable: automated financial operations with real-time activity updates.
+
+## PHASE 7 — ORGANIZATION ADMIN DASHBOARD
+
+Enhance the existing dashboard.
+
+- Add all financial KPIs.
+- Add operational widgets.
+- Add financial charts.
+- Add pending approval queues.
+- Add overdue loan monitoring.
+- Add upcoming Njangi sessions.
+- Add financial activity feed.
+- Implement all new navigation sections.
+- Complete organization settings.
+
+Deliverable: complete organization management interface.
+
+## PHASE 8 — MEMBER PORTAL
+
+- Enhance personal financial dashboard.
+- Implement My Accounts.
+- Implement My Savings.
+- Implement My Njangi.
+- Implement My Loans.
+- Implement personal transactions.
+- Implement statements and receipts.
+- Implement member notifications.
+- Implement self-service requests.
+
+Deliverable: complete member self-service experience.
+
+## PHASE 9 — PLATFORM ADMINISTRATION
+
+- Create separate platform layout.
+- Implement platform authentication and guards.
+- Create platform dashboard.
+- Implement organization management.
+- Implement subscriptions.
+- Implement plan entitlements.
+- Implement platform user management.
+- Implement system monitoring.
+- Implement platform audit logs.
+- Implement support management.
+- Implement platform settings.
+
+Deliverable: fully operational multi-tenant SaaS administration.
+
+## PHASE 10 — REPORTING AND DOCUMENT MANAGEMENT
+
+- Complete financial statements.
+- Implement loan reports.
+- Implement savings reports.
+- Implement Njangi reports.
+- Implement member statements.
+- Implement PDF receipts.
+- Implement downloadable reports.
+- Implement document management.
+
+Deliverable: comprehensive financial reporting and documentation.
+
+## PHASE 11 — TESTING, SECURITY AND OPTIMIZATION
+
+Perform:
+
+- Unit testing.
+- Integration testing.
+- API testing.
+- Frontend testing.
+- Database migration testing.
+- Multi-tenant isolation testing.
+- Authorization testing.
+- Financial calculation testing.
+- Concurrency testing.
+- Background job testing.
+- Payment webhook testing.
+- Performance testing.
+
+Test critical scenarios such as:
+
+1. Two organizations cannot access each other's financial records.
+2. A member cannot view another member's private loan details.
+3. A duplicate payment request cannot create duplicate ledger entries.
+4. A posted transaction cannot be silently edited.
+5. Every journal entry balances.
+6. Loan calculations produce correct repayment schedules.
+7. Partial repayments update outstanding balances correctly.
+8. A completed Njangi session cannot generate another identical payout.
+9. A suspended organization cannot continue performing restricted operations.
+10. A user cannot execute an action without the required permission.
+11. Changes to future loan policies do not modify existing contractual loan terms.
+12. Background jobs can safely retry without duplicating financial records.
+
+Deliverable: production-ready, tested application.
+
+---
+
+# 24. IMPLEMENTATION RULES FOR THE AI AGENT
+
+These instructions are mandatory.
+
+### Rule 1: Preserve existing functionality
+
+Do not rebuild existing modules unnecessarily.
+
+Inspect the current implementation and extend it.
+
+### Rule 2: No frontend-only implementations
+
+Every feature must have:
+- A working frontend.
+- A real backend endpoint.
+- Database persistence.
+- Validation.
+- Authorization.
+- Proper error handling.
+
+### Rule 3: No mock financial data
+
+Remove placeholder financial metrics and mock transactions from production-facing functionality.
+
+Dashboard values must come from actual database records and accounting calculations.
+
+### Rule 4: Centralize financial calculations
+
+Do not scatter interest calculations, balances, penalties, or contribution calculations across React components and controllers.
+
+Create reusable backend financial services.
+
+### Rule 5: Make configurations reusable
+
+Organizations must be able to create multiple products with different financial rules.
+
+### Rule 6: Keep historical financial records intact
+
+Never change past financial records when administrators update current policies.
+
+### Rule 7: Do not create nonfunctional navigation
+
+Every sidebar link, dropdown action, button, form, and dialog must perform its intended action.
+
+If a feature is not yet implemented, clearly mark it as unavailable rather than presenting a fake functional interface.
+
+### Rule 8: Maintain consistent UI/UX
+
+Follow the existing AFLOFI design system.
+
+Reuse:
+- Shared components.
+- Tables.
+- Sheets.
+- Dialogs.
+- Form controls.
+- Loading states.
+- Empty states.
+- Error states.
+- Confirmation dialogs.
+
+Avoid unnecessarily introducing new UI libraries.
+
+### Rule 9: Work phase by phase
+
+At the end of each phase:
+
+1. Summarize implemented features.
+2. List modified files.
+3. List new database tables and migrations.
+4. List completed API endpoints.
+5. List frontend routes and components.
+6. Report tests executed and their results.
+7. Identify remaining work.
+8. Confirm that existing functionality still works.
+
+Do not claim a feature is complete unless it has been implemented and tested.
+
+### Rule 10: Handle financial edge cases
+
+Consider:
+- Zero-interest loans.
+- Different repayment frequencies.
+- Partial contributions.
+- Partial repayments.
+- Overpayments.
+- Late payments.
+- Missed contributions.
+- Cancelled sessions.
+- Failed payouts.
+- Reversed transactions.
+- Duplicate requests.
+- Concurrent transactions.
+- Currency rounding.
+- Financial period closure.
+
+### Rule 11: Do not assume integrations exist
+
+Implement integration interfaces and configuration screens, but do not pretend payment gateways, email providers, SMS providers, or banking services are operational without credentials and successful integration tests.
+
+### Rule 12: Prioritize financial correctness over visual completeness
+
+A beautiful dashboard with incorrect financial balances is not acceptable.
+
+The accounting and transaction infrastructure must be reliable before dependent financial dashboards are considered complete.
+
+---
+
+# 25. FINAL ACCEPTANCE CRITERIA
+
+AFLOFI will be considered successfully enhanced when:
+
+1. Organizations can independently configure their financial operations.
+2. Multiple organizations can operate securely within the same platform.
+3. Njangi cycles can run automatically from contribution collection to beneficiary payout.
+4. Members can maintain multiple savings accounts.
+5. Loan products support configurable interest calculation methods.
+6. Loan repayment schedules are automatically generated.
+7. Repayments automatically update loan balances and accounting records.
+8. Administrators can monitor overdue loans and outstanding contributions.
+9. Financial transactions generate balanced accounting entries.
+10. Financial reports reflect actual posted records.
+11. Members can access their personal financial information.
+12. Automated jobs handle recurring financial operations.
+13. Notifications keep members and administrators informed.
+14. The platform administrator can manage organizations, subscriptions, users, and system operations.
+15. Organization permissions are configurable.
+16. All financial operations have an auditable history.
+17. All navigation items and actions are functional.
+18. The application is secure, tested, maintainable, and ready for production deployment.
+
+## FINAL DEVELOPMENT DIRECTIVE
+
+Treat AFLOFI as a serious financial management SaaS platform, not merely a digital contribution tracker.
+
+The objective is to eliminate unnecessary manual calculations, reduce administrative workload, improve financial transparency, enforce accountability, and give organizations complete control over how their financial activities operate.
+
+The system should be flexible enough to support traditional Njangi groups while also supporting more structured savings associations, cooperatives, and investment clubs.
+
+Start with PHASE 0. Inspect both repositories, document the existing implementation, and produce the dependency-aware execution plan before making structural changes.
+
+Proceed phase by phase, maintaining working functionality and prioritizing financial accuracy, security, automation, configurability, and usability.

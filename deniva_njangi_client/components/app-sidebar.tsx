@@ -9,6 +9,12 @@ import {
   Users,
   Wallet,
   Plus,
+  House,
+  PiggyBank,
+  ArrowsClockwise,
+  CheckSquareOffset,
+  BookOpen,
+  ClockCounterClockwise,
 } from '@phosphor-icons/react';
 
 import { NavMain } from '@/components/nav-main';
@@ -30,48 +36,29 @@ import { useOrg } from '@/contexts/org-context';
 import { useTransactionSheet } from '@/components/providers/transaction-sheet-provider';
 import { useSessionStore } from '@/stores/session-store';
 import { format } from 'date-fns';
+import { getOfficialMeta } from '@/services/auth';
 
-const navMain = [
-  {
-    title: 'Calendar',
-    url: '/app',
-    icon: Calendar,
-  },
-  {
-    title: 'Members',
-    url: '/app/members',
-    icon: Users,
-  },
-  {
-    title: 'Funds',
-    url: '/app/funds',
-    icon: Wallet,
-  },
-  {
-    title: 'Disbursements',
-    url: '/app/disbursements',
-    icon: HandCoins,
-  },
-  {
-    title: 'Loans',
-    url: '/app/loans',
-    icon: HandCoins, // Using HandCoins for now, though CreditCard or Wallet also work. HandCoins is already imported.
-  },
-  {
-    title: 'Transactions',
-    url: '/app/transactions',
-    icon: CreditCard,
-  },
-  {
-    title: 'Reports',
-    url: '/app/reports',
-    icon: FileText,
-  },
-  {
-    title: 'Settings',
-    url: '/app/settings',
-    icon: Gear,
-  },
+const navOperations = [
+  { title: 'Overview', url: '/app', icon: House },
+  { title: 'Calendar', url: '/app/calendar', icon: Calendar },
+  { title: 'Members', url: '/app/members', icon: Users },
+  { title: 'Funds', url: '/app/funds', icon: Wallet },
+  { title: 'Savings', url: '/app/savings', icon: PiggyBank },
+  { title: 'Njangi', url: '/app/njangi', icon: ArrowsClockwise },
+];
+
+const navLedger = [
+  { title: 'Loans', url: '/app/loans', icon: HandCoins },
+  { title: 'Disbursements', url: '/app/disbursements', icon: HandCoins },
+  { title: 'Transactions', url: '/app/transactions', icon: CreditCard },
+  { title: 'Approvals', url: '/app/approvals', icon: CheckSquareOffset },
+  { title: 'Accounting', url: '/app/accounting', icon: BookOpen },
+];
+
+const navGovernance = [
+  { title: 'Reports', url: '/app/reports', icon: FileText },
+  { title: 'Activity', url: '/app/activity', icon: ClockCounterClockwise },
+  { title: 'Settings', url: '/app/settings', icon: Gear },
 ];
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
@@ -79,18 +66,21 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { open } = useTransactionSheet();
   const { activeSessionId, activeSessionCode, activeSessionDate } =
     useSessionStore();
+  const official = getOfficialMeta();
 
   const user = {
-    name: organisation?.name || 'User',
-    email: organisation ? `admin@${organisation.slug}.com` : 'user@example.com',
-    avatar: '/avatars/user.jpg',
+    name: official?.name || organisation?.name || 'Administrator',
+    email:
+      official?.email ||
+      (organisation ? `admin@${organisation.slug}.demo` : 'admin@aflofi.com'),
+    avatar: '',
   };
 
   const teams = [
     {
       name: organisation?.name || 'AFLOFI',
       logo: '/aflofi-logo.png',
-      plan: 'Enterprise',
+      plan: organisation?.category || 'Cooperative',
     },
   ];
 
@@ -116,14 +106,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         {activeSessionId && (
           <SidebarGroup className="py-2 group-data-[collapsible=icon]:hidden">
             <div className="bg-sidebar-primary text-sidebar-primary-foreground flex flex-col gap-1 rounded-md border p-2 shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-sidebar-primary-foreground/70 text-[10px] font-bold tracking-wider uppercase">
-                  Active Session
-                </span>
-                <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-green-500" />
-              </div>
+              <span className="text-sidebar-primary-foreground/70 text-[10px] font-bold tracking-wider uppercase">
+                Active Session
+              </span>
               <div className="flex flex-col">
-                <span className="font-mono text-sm leading-none font-bold">
+                <span className="font-mono text-sm leading-none font-bold tabular-nums">
                   {activeSessionCode}
                 </span>
                 {activeSessionDate && (
@@ -137,9 +124,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         )}
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={navMain} label="Main" />
+        <NavMain items={navOperations} label="Operations" />
+        <NavMain items={navLedger} label="Credit & Ledger" />
+        <NavMain items={navGovernance} label="Governance" />
         <NavFunds />
-        {/* <NavProjects projects={projects} /> */}
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={user} />

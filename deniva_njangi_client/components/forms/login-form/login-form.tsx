@@ -29,13 +29,27 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Link as LinkIcon, Lock, ShieldCheck } from 'lucide-react';
+import { DemoAccessCard } from '@/components/auth/demo-access-card';
 
 type Step = 'login' | 'verify';
 
-export function LoginForm() {
+export interface LoginFormPrefill {
+  slug?: string;
+  passcode: string;
+  nonce: number;
+}
+
+export function LoginForm({
+  showDemoCard = true,
+  prefill,
+}: {
+  showDemoCard?: boolean;
+  prefill?: LoginFormPrefill | null;
+}) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const [step, setStep] = useState<Step>('login');
+  const [demoOtp, setDemoOtp] = useState<string | null>(null);
 
   const { useOrgLogin, useOrgVerify } = useAuth();
   const loginMutation = useOrgLogin();
@@ -59,8 +73,9 @@ export function LoginForm() {
 
   const onLoginSubmit = (values: OrgLoginFormValues) => {
     loginMutation.mutate(values, {
-      onSuccess: () => {
+      onSuccess: (data) => {
         verifyForm.setValue('slug', values.slug);
+        setDemoOtp(data?.demoMode && data?.demoOtp ? data.demoOtp : null);
         setStep('verify');
       },
     });
@@ -72,8 +87,16 @@ export function LoginForm() {
 
   const handleBackToLogin = () => {
     setStep('login');
+    setDemoOtp(null);
     verifyForm.reset();
   };
+
+  useEffect(() => {
+    if (prefill) {
+      if (prefill.slug) loginForm.setValue('slug', prefill.slug);
+      loginForm.setValue('passcode', prefill.passcode);
+    }
+  }, [loginForm, prefill]);
 
   useEffect(() => {
     const urlSlug = searchParams.get('slug');
@@ -103,7 +126,24 @@ export function LoginForm() {
             Enter it below to continue.
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex items-center justify-center px-0">
+        <CardContent className="flex flex-col items-center justify-center px-0">
+          {demoOtp && (
+            <div className="mb-4 flex w-full items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <span>
+                Demo Mode OTP:{' '}
+                <strong className="font-mono">{demoOtp}</strong>
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 bg-white px-2 text-xs"
+                onClick={() => verifyForm.setValue('code', demoOtp)}
+              >
+                Use Code
+              </Button>
+            </div>
+          )}
           <Form {...verifyForm}>
             <form
               onSubmit={verifyForm.handleSubmit(onVerifySubmit)}
@@ -245,6 +285,16 @@ export function LoginForm() {
             </Button>
           </form>
         </Form>
+
+        {showDemoCard && (
+          <DemoAccessCard
+            currentContext="org"
+            onFillCredentials={(acc) => {
+              if (acc.slug) loginForm.setValue('slug', acc.slug);
+              loginForm.setValue('passcode', acc.password);
+            }}
+          />
+        )}
       </CardContent>
     </Card>
   );

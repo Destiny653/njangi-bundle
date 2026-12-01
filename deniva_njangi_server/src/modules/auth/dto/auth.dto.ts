@@ -1,18 +1,32 @@
-import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MinLength,
+} from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class MemberLoginDto {
-  @ApiProperty({
-    description: 'Member email address',
-    example: 'member@example.com',
+  @ApiPropertyOptional({
+    description: 'Member email or phone identifier',
+    example: 'member1@unity-njangi.demo',
   })
+  @IsOptional()
+  @IsString()
+  identifier?: string;
+
+  @ApiPropertyOptional({
+    description: 'Member email address',
+    example: 'member1@unity-njangi.demo',
+  })
+  @IsOptional()
   @IsEmail()
-  @IsNotEmpty()
-  email: string;
+  email?: string;
 
   @ApiProperty({
-    description: 'Member passcode',
-    example: '123456',
+    description: 'Member password or passcode',
+    example: 'Member@12345',
   })
   @IsString()
   @IsNotEmpty()
@@ -21,13 +35,21 @@ export class MemberLoginDto {
 }
 
 export class MemberVerifyDto {
-  @ApiProperty({
-    description: 'Member email address',
-    example: 'member@example.com',
+  @ApiPropertyOptional({
+    description: 'Member email or phone identifier',
+    example: 'member1@unity-njangi.demo',
   })
+  @IsOptional()
+  @IsString()
+  identifier?: string;
+
+  @ApiPropertyOptional({
+    description: 'Member email address',
+    example: 'member1@unity-njangi.demo',
+  })
+  @IsOptional()
   @IsEmail()
-  @IsNotEmpty()
-  email: string;
+  email?: string;
 
   @ApiProperty({
     description: 'OTP code sent to member',
@@ -42,15 +64,23 @@ export class MemberVerifyDto {
 export class OrgLoginDto {
   @ApiProperty({
     description: 'Organization slug',
-    example: 'my-organization',
+    example: 'unity-njangi',
   })
   @IsString()
   @IsNotEmpty()
   slug: string;
 
+  @ApiPropertyOptional({
+    description: 'Optional administrator email',
+    example: 'admin@unity-njangi.demo',
+  })
+  @IsOptional()
+  @IsEmail()
+  email?: string;
+
   @ApiProperty({
-    description: 'Organization passcode',
-    example: '123456',
+    description: 'Organization passcode or admin password',
+    example: 'Admin@12345',
   })
   @IsString()
   @IsNotEmpty()
@@ -61,7 +91,7 @@ export class OrgLoginDto {
 export class OrgVerifyDto {
   @ApiProperty({
     description: 'Organization slug',
-    example: 'my-organization',
+    example: 'unity-njangi',
   })
   @IsString()
   @IsNotEmpty()
@@ -75,4 +105,57 @@ export class OrgVerifyDto {
   @IsNotEmpty()
   @MinLength(6)
   code: string;
+}
+
+export class PlatformLoginDto {
+  @ApiProperty({
+    description: 'Platform administrator email',
+    example: 'platform.admin@aflofi.demo',
+  })
+  @IsEmail()
+  @IsNotEmpty()
+  email: string;
+
+  @ApiProperty({
+    description: 'Platform administrator password',
+    example: 'Platform@12345',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(6)
+  password: string;
+}
+
+export class RequestPasswordOtpDto {
+  @ApiProperty({
+    description: 'User email or phone identifier',
+  })
+  @IsString()
+  @IsNotEmpty()
+  identifier: string;
+}
+
+export class SetPasswordDto {
+  @ApiProperty({
+    description: 'User email or phone identifier',
+  })
+  @IsString()
+  @IsNotEmpty()
+  identifier: string;
+
+  @ApiProperty({
+    description: 'OTP verification code',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(6)
+  code: string;
+
+  @ApiProperty({
+    description: 'New password',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(6)
+  password: string;
 }

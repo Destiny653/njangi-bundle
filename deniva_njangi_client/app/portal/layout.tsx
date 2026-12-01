@@ -8,6 +8,7 @@ import { PortalSidebar } from '@/components/portal/portal-sidebar';
 import { PortalAuthGuard } from '@/components/portal/portal-auth-guard';
 import { MemberTransactionSheetProvider } from '@/components/portal/member-transaction-sheet-provider';
 import { usePathname } from 'next/navigation';
+import { DemoModeBanner } from '@/components/shared/demo-mode-banner';
 
 export default function PortalLayout({
   children,
@@ -33,6 +34,7 @@ export default function PortalLayout({
             />
             <span>Member Portal</span>
           </div>
+          <DemoModeBanner />
         </header>
         <main className="flex-1">{children}</main>
       </div>
