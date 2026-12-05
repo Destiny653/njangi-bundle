@@ -16,8 +16,9 @@ import { MemberRepository } from '../member/member.repository';
 import * as bcrypt from 'bcryptjs';
 import { addMinutes } from 'date-fns';
 import { NotificationRepository } from '../notification/notification.repository';
-import { randomInt } from 'crypto';
+import { randomInt, randomUUID } from 'crypto';
 import { OtpEmailService } from './otp-email.service';
+import { NeonAuthService } from './neon-auth.service';
 
 @Injectable()
 export class AuthService {
@@ -31,46 +32,11 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly notificationRepository: NotificationRepository,
     private readonly otpEmailService: OtpEmailService,
+    private readonly neonAuthService: NeonAuthService,
   ) {}
 
   isDemoModeEnabled(): boolean {
     return process.env.DEMO_MODE === 'true';
-  }
-
-  getDemoConfig() {
-    if (!this.isDemoModeEnabled()) {
-      return { demoMode: false, accounts: [] };
-    }
-
-    return {
-      demoMode: true,
-      accounts: [
-        {
-          role: 'Platform Administrator',
-          loginPage: '/platform/login',
-          email: 'platform.admin@aflofi.demo',
-          password: 'Platform@12345',
-          access: 'Full demo platform administration dashboard.',
-        },
-        {
-          role: 'Organization Administrator',
-          loginPage: '/org/login',
-          organization: 'Unity Njangi Cooperative',
-          slug: 'unity-njangi',
-          email: 'admin@unity-njangi.demo',
-          password: 'Admin@12345',
-          access: 'Unity Njangi Cooperative organization dashboard.',
-        },
-        {
-          role: 'Organization Member',
-          loginPage: '/login',
-          organization: 'Unity Njangi Cooperative',
-          email: 'member1@unity-njangi.demo',
-          password: 'Member@12345',
-          access: 'Member Portal for the associated organization.',
-        },
-      ],
-    };
   }
 
   private async findUserByIdentifier(identifier: string) {
@@ -81,46 +47,204 @@ export class AuthService {
     return this.userRepository.findByPhone(clean);
   }
 
-  async platformLogin(email: string, password: string) {
-    const cleanEmail = email.trim().toLowerCase();
-    const user = await this.userRepository.findByEmail(cleanEmail);
-    if (!user || !user.password) {
-      throw new UnauthorizedException('Invalid platform credentials');
+  async loginWithNeonAuthCredentials(
+    email: string,
+    password: string,
+    context: 'platform' | 'org' | 'member',
+    slug?: string,
+  ) {
+    const identity = await this.neonAuthService.signIn(email, password);
+    return this.authenticateNeonAuthUser(identity.sub, context, slug);
+  }
+
+  async authenticateNeonAuthUser(
+    neonAuthUserId: string,
+    context: 'platform' | 'org' | 'member',
+    slug?: string,
+  ) {
+    const identity =
+      await this.userRepository.findNeonAuthIdentity(neonAuthUserId);
+    if (!identity || !identity.emailVerified || !identity.email) {
+      throw new UnauthorizedException(
+        'Verify your email address with Neon Auth before signing in.',
+      );
     }
 
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
-      throw new UnauthorizedException('Invalid platform credentials');
+    let user = await this.userRepository.findByNeonAuthUserId(neonAuthUserId);
+    if (!user) {
+      const email = identity.email.trim().toLowerCase();
+      const matchingUser =
+        await this.userRepository.findByEmailInsensitive(email);
+
+      if (matchingUser?.neonAuthUserId === neonAuthUserId) {
+        user = matchingUser;
+      } else if (matchingUser?.neonAuthUserId) {
+        throw new ForbiddenException(
+          'This application account is linked to a different Neon Auth user.',
+        );
+      } else if (matchingUser) {
+        const linkedUser = await this.userRepository.linkNeonAuthUserIfUnlinked(
+          matchingUser.id,
+          neonAuthUserId,
+        );
+        if (!linkedUser) {
+          user = await this.userRepository.findByNeonAuthUserId(neonAuthUserId);
+          if (!user) {
+            throw new ForbiddenException(
+              'This application account is already linked to another Neon Auth user.',
+            );
+          }
+        } else {
+          user = linkedUser;
+        }
+      } else if (context === 'platform') {
+        user = await this.userRepository.create({
+          name: identity.name?.trim() || email.split('@')[0],
+          code: `NEON-${randomUUID()}`,
+          email,
+          neonAuthUserId,
+          isVerified: true,
+        });
+      } else {
+        throw new UnauthorizedException(
+          'No application account is linked to this Neon Auth email.',
+        );
+      }
     }
 
-    if (user.platformRole !== 'admin' && user.platformRole !== 'support') {
-      throw new ForbiddenException(
-        'This account does not have platform administration privileges',
+    if (!user) {
+      throw new InternalServerErrorException(
+        'Unable to link the Neon Auth account.',
       );
     }
 
     if (user.status === 'suspended') {
-      throw new ForbiddenException('Platform account is suspended');
+      throw new ForbiddenException('Account is suspended');
     }
 
-    await this.userRepository.update(user.id, { lastLoginAt: new Date() } as any);
+    if (context === 'platform') {
+      if (user.platformRole !== 'admin' && user.platformRole !== 'support') {
+        throw new ForbiddenException(
+          'Neon Auth succeeded, but this account has no platform administration role.',
+        );
+      }
 
-    const payload = {
-      sub: user.id,
-      email: user.email,
-      type: 'platform',
-      platformRole: user.platformRole,
-      isDemo: Boolean(user.isDemo),
-    };
-
-    return {
-      access_token: this.jwtService.sign(payload),
-      user: {
-        id: user.id,
-        name: user.name,
+      await this.userRepository.update(user.id, { lastLoginAt: new Date() });
+      const accessToken = this.jwtService.sign({
         email: user.email,
+        sub: user.id,
+        type: 'platform',
         platformRole: user.platformRole,
         isDemo: Boolean(user.isDemo),
+      });
+      return {
+        access_token: accessToken,
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          platformRole: user.platformRole,
+          isDemo: Boolean(user.isDemo),
+        },
+      };
+    }
+
+    if (context === 'member') {
+      const hasActiveMembership =
+        await this.memberRepository.hasActiveMembership(user.id);
+      if (!hasActiveMembership) {
+        throw new ForbiddenException(
+          'No active organization membership is linked to this account.',
+        );
+      }
+
+      await this.userRepository.update(user.id, {
+        lastLoginAt: new Date(),
+        isVerified: true,
+      });
+      const accessToken = this.jwtService.sign({
+        email: user.email,
+        sub: user.id,
+        type: 'member',
+        isDemo: Boolean(user.isDemo),
+      });
+      return {
+        access_token: accessToken,
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          phone: user.phone,
+          isDemo: Boolean(user.isDemo),
+        },
+      };
+    }
+
+    if (!slug?.trim()) {
+      throw new BadRequestException('Organization slug is required.');
+    }
+
+    const organisation = await this.organisationRepository.findBySlug(
+      slug.trim(),
+    );
+    if (!organisation) {
+      throw new UnauthorizedException('Invalid organization sign-in details.');
+    }
+    if (organisation.accessStatus === 'suspended') {
+      throw new ForbiddenException(
+        organisation.accessReason || 'Organisation is currently suspended',
+      );
+    }
+
+    const membership = await this.memberRepository.findMemberInOrganisation(
+      user.id,
+      organisation.id,
+    );
+    const adminRoles = [
+      'owner',
+      'admin',
+      'treasurer',
+      'accountant',
+      'loan_officer',
+      'moderator',
+      'auditor',
+    ];
+    if (
+      !membership ||
+      membership.status !== 'active' ||
+      !adminRoles.includes(membership.role)
+    ) {
+      throw new ForbiddenException(
+        'This account does not have an active administrator role in this organisation.',
+      );
+    }
+
+    await this.userRepository.update(user.id, { lastLoginAt: new Date() });
+    const isDemo = Boolean(organisation.isDemo || user.isDemo);
+    const accessToken = this.jwtService.sign({
+      orgId: organisation.id,
+      slug: organisation.slug,
+      sub: user.id,
+      memberId: membership.id,
+      role: membership.role,
+      isDemo,
+      type: 'org',
+    });
+    return {
+      access_token: accessToken,
+      organisation: {
+        id: organisation.id,
+        name: organisation.name,
+        slug: organisation.slug,
+        isDemo,
+      },
+      official: {
+        id: user.id,
+        name: user.name,
+        phone: user.phone || '',
+        email: user.email || '',
+        memberId: membership.id,
+        role: membership.role,
       },
     };
   }
@@ -253,9 +377,15 @@ export class AuthService {
     );
     if (
       !membership ||
-      !['owner', 'admin', 'treasurer', 'accountant', 'loan_officer', 'moderator', 'auditor'].includes(
-        membership.role,
-      )
+      ![
+        'owner',
+        'admin',
+        'treasurer',
+        'accountant',
+        'loan_officer',
+        'moderator',
+        'auditor',
+      ].includes(membership.role)
     ) {
       throw new ForbiddenException(
         'User does not hold an administrative role in this organisation',

@@ -31,23 +31,48 @@
 $ npm install
 ```
 
-## Email OTP configuration
+## Neon Auth configuration
 
-Member and organization login send verification codes through SMTP. Configure
-these variables in the server environment; do not commit credentials:
+The API handles Neon Auth credentials and account-management requests
+server-side, validates Neon access tokens against the active branch's JWKS, and
+resolves each verified Neon identity to an application user and permitted role.
+It then issues the API's application JWT, which the client sends as a bearer
+token. Its lifetime is controlled by `JWT_EXPIRES_IN` (defaults to `7d`).
+Configure:
 
 ```env
-SMTP_HOST=
-SMTP_PORT=587
-SMTP_SECURE=false
-SMTP_USER=
-SMTP_PASSWORD=
-SMTP_FROM=
+NEON_AUTH_BASE_URL=<Neon Auth URL for the active branch>
+NEON_AUTH_JWKS_URL=<NEON_AUTH_BASE_URL>/.well-known/jwks.json
+FRONTEND_URL=<trusted frontend origin used in Neon Auth requests>
+JWT_SECRET=<private secret used to sign application access tokens>
+JWT_EXPIRES_IN=7d
 ```
 
-`SMTP_USER` and `SMTP_PASSWORD` must either both be set or both be empty.
-`SMTP_FROM` must be an address accepted by your SMTP provider. The API does not
-return OTP codes in its responses.
+Keep `JWT_SECRET` private and set it in every environment. The API has no
+insecure default. Set `JWT_EXPIRES_IN` to the desired application token
+lifetime; the API defaults to `7d`. Apply migrations through
+`0008_onboarding_schema_compatibility.sql`. Migration `0007` creates the
+platform dashboard tables. Migration `0008` aligns member roles and fields,
+session fields, and notification defaults needed by organization onboarding.
+
+The Next.js app does not need Neon Auth environment variables. The API handles
+Neon Auth signup, email verification, credential sign-in, and password reset.
+When an organisation is created, its join passcode is not a user login
+credential. The founder is sent to Neon Auth signup with the founder email
+pre-filled; after setting a password and verifying that email, they can sign in
+to the organisation.
+
+Neon Auth issues and validates password reset codes. The API delivers Neon Auth
+OTP emails through Nodemailer, so configure `SMTP_HOST`, `SMTP_PORT`,
+`SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` in the server environment (set
+`SMTP_SECURE=true` when required by the provider). In the active Neon branch's
+Settings > Better Auth > Webhooks, enable the webhook at
+`https://<public-api-host>/api/v1/auth/neon/webhook` and subscribe to **Send
+OTP** (`send.otp`). This replaces Neon Auth's default OTP email delivery for
+sign-in, email verification, and password reset. The endpoint verifies Neon’s
+signed webhook before sending. The API must be publicly reachable over HTTPS;
+configure the deployed frontend origin as a trusted domain as well. Users
+request a code at `/set-password`, then enter it with their new password there.
 
 ## CORS configuration
 

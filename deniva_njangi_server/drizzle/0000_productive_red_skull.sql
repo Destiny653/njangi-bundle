@@ -88,7 +88,7 @@ CREATE TABLE "transactions" (
 --> statement-breakpoint
 CREATE TABLE "notifications" (
 	"id" serial PRIMARY KEY NOT NULL,
-	"user_id" integer,
+	"user_id" uuid,
 	"title" text NOT NULL,
 	"message" text NOT NULL,
 	"type" "notification_type" NOT NULL,
@@ -99,7 +99,7 @@ CREATE TABLE "notifications" (
 --> statement-breakpoint
 CREATE TABLE "reports" (
 	"id" serial PRIMARY KEY NOT NULL,
-	"organisation_id" integer,
+	"organisation_id" uuid,
 	"title" text NOT NULL,
 	"data" jsonb,
 	"created_at" timestamp DEFAULT now()

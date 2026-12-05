@@ -54,7 +54,8 @@ export class TenantPermissionGuard implements CanActivate {
         request.params?.orgId ||
         request.query?.orgId ||
         request.query?.organisationId ||
-        request.body?.organisationId;
+        request.body?.organisationId ||
+        request.headers?.['x-organisation-id'];
     }
 
     if (!targetOrgId) {

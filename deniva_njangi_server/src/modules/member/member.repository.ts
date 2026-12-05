@@ -76,4 +76,18 @@ export class MemberRepository extends BaseRepository<
       );
     return result[0] || null;
   }
+
+  async hasActiveMembership(userId: string) {
+    const result = await this.db
+      .select({ id: schema.members.id })
+      .from(schema.members)
+      .where(
+        and(
+          eq(schema.members.userId, userId),
+          eq(schema.members.status, 'active'),
+        ),
+      )
+      .limit(1);
+    return result.length > 0;
+  }
 }

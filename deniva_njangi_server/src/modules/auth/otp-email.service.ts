@@ -9,6 +9,64 @@ import * as nodemailer from 'nodemailer';
 export class OtpEmailService {
   private readonly logger = new Logger(OtpEmailService.name);
 
+  async sendNeonOtp(
+    email: string,
+    code: string,
+    otpType: 'sign-in' | 'email-verification' | 'forget-password',
+  ): Promise<void> {
+    const host = process.env.SMTP_HOST;
+    const from = process.env.SMTP_FROM;
+    const port = Number(process.env.SMTP_PORT || 587);
+    const user = process.env.SMTP_USER;
+    const password = process.env.SMTP_PASSWORD;
+
+    if (
+      !host ||
+      !from ||
+      !Number.isInteger(port) ||
+      port < 1 ||
+      port > 65535 ||
+      Boolean(user) !== Boolean(password)
+    ) {
+      throw new ServiceUnavailableException(
+        'SMTP configuration is required for Neon Auth email delivery',
+      );
+    }
+
+    const emailContent = {
+      'sign-in': {
+        subject: 'AFLOFI sign-in code',
+        purpose: 'sign-in',
+      },
+      'email-verification': {
+        subject: 'AFLOFI email verification code',
+        purpose: 'email verification',
+      },
+      'forget-password': {
+        subject: 'AFLOFI password reset code',
+        purpose: 'password reset',
+      },
+    }[otpType];
+
+    const transporter = nodemailer.createTransport({
+      host,
+      port,
+      secure: process.env.SMTP_SECURE === 'true' || port === 465,
+      connectionTimeout: 5000,
+      greetingTimeout: 5000,
+      socketTimeout: 10000,
+      ...(user && password ? { auth: { user, pass: password } } : {}),
+    });
+
+    await transporter.sendMail({
+      from,
+      to: email,
+      subject: emailContent.subject,
+      text: `Your AFLOFI ${emailContent.purpose} code is ${code}. It expires in 10 minutes.`,
+      html: `<p>Your AFLOFI ${emailContent.purpose} code is <strong>${code}</strong>.</p><p>It expires in 10 minutes.</p>`,
+    });
+  }
+
   async send(
     email: string,
     code: string,

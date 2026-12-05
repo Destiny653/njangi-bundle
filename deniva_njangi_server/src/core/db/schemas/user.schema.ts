@@ -16,6 +16,7 @@ export const platformRoleEnum = pgEnum('platform_role', [
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
+  neonAuthUserId: text('neon_auth_user_id').unique(),
   name: text('name').notNull(),
   code: text('code').notNull().unique(),
   email: text('email').unique(),

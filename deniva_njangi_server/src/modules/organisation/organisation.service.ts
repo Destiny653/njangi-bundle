@@ -79,7 +79,6 @@ export class OrganisationService {
               code: userCode,
               phone: createDto.founderPhone,
               email: createDto.founderEmail.trim().toLowerCase(),
-              password: hashedPasscode,
               isVerified: false,
             })
             .returning();

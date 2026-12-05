@@ -29,6 +29,48 @@
       "when": 1796070746063,
       "tag": "0003_auth_schema_alignment",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796085973460,
+      "tag": "0004_organisation_login_schema_alignment",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796088596776,
+      "tag": "0005_neon_auth_user_mapping",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796119371072,
+      "tag": "0006_user_auth_exchange_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796132006938,
+      "tag": "0007_platform_dashboard_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796196741770,
+      "tag": "0008_onboarding_schema_compatibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796428566237,
+      "tag": "0009_align_member_provisioning_schema",
+      "breakpoints": true
     }
   ]
 }
