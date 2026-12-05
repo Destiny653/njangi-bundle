@@ -1,146 +1,123 @@
 import apiClient from '@/lib/axios';
 import {
   LoginFormValues,
-  MemberVerificationFormValues,
   OrgLoginFormValues,
-  OrgVerificationFormValues,
-  OrgLoginResponse,
-  OrgVerifyResponse,
-  MemberLoginResponse,
   MemberVerifyResponse,
+  OrgVerifyResponse,
   PlatformLoginResponse,
 } from '@/lib/schemas/index.schema';
 import { ApiResponse } from '@/types/api';
-
-export interface DemoAccountInfo {
-  role: string;
-  loginPage: string;
-  organization?: string;
-  slug?: string;
-  email: string;
-  password: string;
-  access: string;
-}
-
-export interface DemoConfigResponse {
-  demoMode: boolean;
-  accounts: DemoAccountInfo[];
-}
-
-export const getDemoConfig = async (): Promise<DemoConfigResponse> => {
-  const { data } = await apiClient.get<ApiResponse<DemoConfigResponse>>(
-    '/auth/demo-config',
-  );
-  return data.data;
-};
+import axios from 'axios';
 
 export const platformLogin = async (values: {
   email: string;
   password: string;
 }): Promise<PlatformLoginResponse> => {
-  const { data } = await apiClient.post<ApiResponse<PlatformLoginResponse>>(
-    '/auth/platform/login',
-    values,
-  );
-  return data.data;
+  return signInWithNeonAuth<PlatformLoginResponse>({
+    ...values,
+    context: 'platform',
+  });
 };
 
 export const memberLogin = async (
   values: LoginFormValues,
-): Promise<MemberLoginResponse> => {
-  try {
-    const { data } = await apiClient.post<ApiResponse<MemberLoginResponse>>(
-      '/auth/member/login',
-      values,
-    );
-    return data.data;
-  } catch (error) {
-    throw error;
-  }
-};
+): Promise<MemberVerifyResponse> =>
+  signInWithNeonAuth<MemberVerifyResponse>({
+    email: values.identifier,
+    password: values.passcode,
+    context: 'member',
+  });
 
-export const memberVerify = async (
-  values: MemberVerificationFormValues,
-): Promise<MemberVerifyResponse> => {
-  try {
-    const { data } = await apiClient.post<ApiResponse<MemberVerifyResponse>>(
-      '/auth/member/verify',
-      values,
-    );
-    return data.data;
-  } catch (error) {
-    throw error;
-  }
-};
-
-/**
- * Login to organization - sends OTP
- */
 export const orgLogin = async (
   values: OrgLoginFormValues,
-): Promise<OrgLoginResponse> => {
-  try {
-    const { data } = await apiClient.post<ApiResponse<OrgLoginResponse>>(
-      '/auth/org/login',
-      values,
-    );
-    return data.data;
-  } catch (error) {
-    throw error;
-  }
-};
+): Promise<OrgVerifyResponse> =>
+  signInWithNeonAuth<OrgVerifyResponse>({
+    email: values.email,
+    password: values.passcode,
+    context: 'org',
+    slug: values.slug,
+  });
 
-/**
- * Verify OTP and get access token
- */
-export const orgVerification = async (
-  values: OrgVerificationFormValues,
-): Promise<OrgVerifyResponse> => {
-  try {
-    const { data } = await apiClient.post<ApiResponse<OrgVerifyResponse>>(
-      '/auth/org/verify',
-      values,
-    );
-    return data.data;
-  } catch (error) {
-    throw error;
-  }
-};
+async function signInWithNeonAuth<T>(credentials: {
+  email: string;
+  password: string;
+  context: 'platform' | 'member' | 'org';
+  slug?: string;
+}): Promise<T> {
+  const { data } = await apiClient.post<ApiResponse<T>>(
+    '/auth/neon/sign-in',
+    credentials,
+  );
+  return data.data;
+}
 
-/**
- * Request OTP for password reset/set
- */
-export const requestPasswordOtp = async (values: {
-  identifier: string;
-}): Promise<{ message?: string; demoMode?: boolean; demoOtp?: string }> => {
-  try {
-    const { data } = await apiClient.post<
-      ApiResponse<{ message?: string; demoMode?: boolean; demoOtp?: string }>
-    >('/auth/request-password-otp', values);
-    return data.data;
-  } catch (error) {
-    throw error;
-  }
-};
-
-/**
- * Set new password using OTP
- */
-export const setPassword = async (values: {
-  identifier: string;
-  code: string;
+export const signUpWithNeonAuth = async (values: {
+  name: string;
+  email: string;
   password: string;
 }): Promise<void> => {
-  try {
-    await apiClient.post('/auth/set-password', values);
-  } catch (error) {
-    throw error;
+  await apiClient.post<ApiResponse<unknown>>('/auth/neon/signup', values);
+};
+
+export const sendNeonAuthVerification = async (
+  email: string,
+): Promise<void> => {
+  await apiClient.post<ApiResponse<unknown>>('/auth/neon/verification/send', {
+    email,
+  });
+};
+
+export const verifyNeonAuthEmail = async (
+  email: string,
+  otp: string,
+): Promise<void> => {
+  await apiClient.post<ApiResponse<unknown>>(
+    '/auth/neon/verification/verify',
+    { email, otp },
+  );
+};
+
+export const requestNeonAuthPasswordReset = async (
+  email: string,
+): Promise<void> => {
+  await apiClient.post<ApiResponse<unknown>>(
+    '/auth/neon/password-reset/request',
+    { email },
+  );
+};
+
+export const resetNeonAuthPassword = async (
+  email: string,
+  otp: string,
+  newPassword: string,
+): Promise<void> => {
+  await apiClient.post<ApiResponse<unknown>>('/auth/neon/password-reset', {
+    email,
+    otp,
+    newPassword,
+  });
+};
+
+export const getNeonAuthErrorMessage = (
+  error: unknown,
+  fallback: string,
+): string => {
+  if (axios.isAxiosError<{ message?: string }>(error)) {
+    return error.response?.data?.message || fallback;
   }
+  return error instanceof Error ? error.message : fallback;
+};
+
+export const signOut = (): void => {
+  removeAuthToken();
 };
 
 export const setAuthToken = (token: string): void => {
   if (typeof window !== 'undefined') {
     localStorage.setItem('token', token);
+    localStorage.removeItem('org_meta');
+    localStorage.removeItem('official_meta');
+    localStorage.removeItem('platform_meta');
   }
 };
 
@@ -186,7 +163,39 @@ export const decodeTokenMeta = (): DecodedTokenMeta | null => {
         .map((c) => `%${('00' + c.charCodeAt(0).toString(16)).slice(-2)}`)
         .join(''),
     );
-    return JSON.parse(json) as DecodedTokenMeta;
+    const payload = JSON.parse(json) as DecodedTokenMeta;
+    if (
+      payload.type === 'org' ||
+      payload.type === 'platform' ||
+      payload.type === 'member'
+    ) {
+      return payload;
+    }
+
+    const organisation = getOrgMeta();
+    if (organisation) {
+      const official = getOfficialMeta();
+      return {
+        ...payload,
+        type: 'org',
+        orgId: organisation.id,
+        slug: organisation.slug,
+        role: official?.role,
+        isDemo: organisation.isDemo,
+      };
+    }
+
+    const platform = getPlatformMeta();
+    if (platform) {
+      return {
+        ...payload,
+        type: 'platform',
+        platformRole: platform.platformRole,
+        isDemo: platform.isDemo,
+      };
+    }
+
+    return { ...payload, type: 'member' };
   } catch {
     return null;
   }

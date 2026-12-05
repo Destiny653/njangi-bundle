@@ -10,7 +10,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <OrgProvider>
       <AuthGuard>
         <TransactionSheetProvider>
-          <SidebarProvider defaultOpen={false}>
+          <SidebarProvider defaultOpen={true}>
             <AppSidebar />
             <SidebarInset>
               <DashboardHeader />

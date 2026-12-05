@@ -6,7 +6,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { DemoAccessCard } from '@/components/auth/demo-access-card';
 import { useAuth } from '@/hooks/use-auth';
 import { Lock, Mail, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
@@ -95,6 +94,19 @@ export default function PlatformLoginPage() {
               {mutation.isPending ? 'Signing in...' : 'Sign In to Platform Console'}
             </Button>
 
+            <div className="text-center text-xs">
+              <Link
+                href="/set-password?context=platform"
+                className="text-primary font-medium hover:underline"
+              >
+                Forgot password?
+              </Link>
+              <span className="mx-2 text-muted-foreground">|</span>
+              <Link href="/signup" className="text-primary font-medium hover:underline">
+                Create account
+              </Link>
+            </div>
+
             <div className="flex items-center justify-between text-xs text-zinc-500">
               <Link href="/org/login" className="hover:text-[#542177] hover:underline">
                 Organization Login
@@ -105,13 +117,6 @@ export default function PlatformLoginPage() {
             </div>
           </form>
 
-          <DemoAccessCard
-            currentContext="platform"
-            onFillCredentials={(acc) => {
-              setEmail(acc.email);
-              setPassword(acc.password);
-            }}
-          />
         </CardContent>
       </Card>
     </AuthLayout>

@@ -1,26 +1,24 @@
 import { useMutation } from '@tanstack/react-query';
 import {
-  clearDemoOtpHint,
   memberLogin,
-  memberVerify,
   orgLogin,
-  orgVerification,
   platformLogin,
-  setAuthToken,
-  setDemoOtpHint,
   setOfficialMeta,
+  setAuthToken,
   setOrgMeta,
   setPlatformMeta,
 } from '@/services/auth';
-import {
-  LoginFormValues,
-  MemberVerificationFormValues,
-  OrgLoginFormValues,
-  OrgVerificationFormValues,
-} from '@/lib/schemas/index.schema';
+import { LoginFormValues, OrgLoginFormValues } from '@/lib/schemas/index.schema';
 import { toast } from 'sonner';
-import { AxiosError } from 'axios';
+import axios from 'axios';
 import { useRouter } from 'next/navigation';
+
+const authErrorMessage = (error: unknown, fallback: string) => {
+  if (axios.isAxiosError<{ message?: string }>(error)) {
+    return error.response?.data?.message || error.message || fallback;
+  }
+  return error instanceof Error ? error.message : fallback;
+};
 
 export const useAuth = () => {
   const router = useRouter();
@@ -35,93 +33,37 @@ export const useAuth = () => {
         toast.success(`Signed in as ${data.user.name}`);
         router.push('/platform');
       },
-      onError: (error: AxiosError<{ message: string }>) => {
-        toast.error(
-          error?.response?.data?.message || 'Platform login failed',
-        );
-      },
+      onError: (error) =>
+        toast.error(authErrorMessage(error, 'Platform sign-in failed')),
     });
 
   const useMemberLogin = () =>
     useMutation({
       mutationFn: (values: LoginFormValues) => memberLogin(values),
-      onSuccess: (data, variables) => {
-        if (data?.demoMode && data?.demoOtp) {
-          setDemoOtpHint(variables.identifier, data.demoOtp);
-          toast.success(
-            `Verification code sent (Demo OTP: ${data.demoOtp})`,
-          );
-        } else {
-          clearDemoOtpHint();
-          toast.success('OTP generated! Please check your email or phone.');
-        }
-        const encodedIdentifier = encodeURIComponent(variables.identifier);
-        router.push(`/verify?identifier=${encodedIdentifier}`);
-      },
-      onError: (error: AxiosError<{ message: string }>) => {
-        toast.error(error?.response?.data?.message || 'Login failed');
-      },
-    });
-
-  const useMemberVerify = () =>
-    useMutation({
-      mutationFn: (values: MemberVerificationFormValues) =>
-        memberVerify(values),
       onSuccess: (data) => {
-        clearDemoOtpHint();
         setAuthToken(data.access_token);
         toast.success(`Welcome back, ${data.user.name}`);
         router.push('/portal');
       },
-      onError: (error: AxiosError<{ message: string }>) => {
-        toast.error(error?.response?.data?.message || 'Verification failed');
-      },
+      onError: (error) => toast.error(authErrorMessage(error, 'Sign-in failed')),
     });
 
   const useOrgLogin = () =>
     useMutation({
       mutationFn: (values: OrgLoginFormValues) => orgLogin(values),
-      onSuccess: (data, variables) => {
-        if (data?.demoMode && data?.demoOtp) {
-          setDemoOtpHint(variables.slug, data.demoOtp);
-          toast.success(
-            `Verification code ready (Demo OTP: ${data.demoOtp})`,
-          );
-        } else {
-          clearDemoOtpHint();
-          toast.success(
-            'Verification code sent to the organization admin email.',
-          );
-        }
-      },
-      onError: (error: AxiosError<{ message: string }>) => {
-        toast.error(error?.response?.data?.message || 'Login failed');
-      },
-    });
-
-  const useOrgVerify = () =>
-    useMutation({
-      mutationFn: (values: OrgVerificationFormValues) =>
-        orgVerification(values),
       onSuccess: (data) => {
-        clearDemoOtpHint();
         setAuthToken(data.access_token);
         setOrgMeta(data.organisation);
         setOfficialMeta(data.official);
         toast.success(`Welcome to ${data.organisation.name}!`);
-
         window.location.replace('/app');
       },
-      onError: (error: AxiosError<{ message: string }>) => {
-        toast.error(error?.response?.data?.message || 'Verification failed');
-      },
+      onError: (error) => toast.error(authErrorMessage(error, 'Sign-in failed')),
     });
 
   return {
     usePlatformLogin,
     useMemberLogin,
-    useMemberVerify,
     useOrgLogin,
-    useOrgVerify,
   };
 };

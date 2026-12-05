@@ -11,8 +11,18 @@ const apiClient = axios.create({
 apiClient.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token');
-    if (token) {
+    if (token && !config.headers.Authorization) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+    const organisation = localStorage.getItem('org_meta');
+    if (organisation && !config.headers['x-organisation-id']) {
+      try {
+        const { id } = JSON.parse(organisation) as { id?: string };
+        if (id) config.headers['x-organisation-id'] = id;
+      } catch {
+        localStorage.removeItem('org_meta');
+        localStorage.removeItem('official_meta');
+      }
     }
     return config;
   },
@@ -50,6 +60,7 @@ apiClient.interceptors.response.use(
       localStorage.removeItem('token');
       localStorage.removeItem('org_meta');
       localStorage.removeItem('official_meta');
+      localStorage.removeItem('platform_meta');
     }
 
     return Promise.reject(error);

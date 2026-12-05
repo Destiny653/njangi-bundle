@@ -25,8 +25,9 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 
-import { decodeTokenMeta, removeAuthToken } from '@/services/auth';
+import { decodeTokenMeta, signOut } from '@/services/auth';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 
 export function NavUser({
   user,
@@ -48,9 +49,16 @@ export function NavUser({
     .map((p) => p[0]?.toUpperCase() || '')
     .join('') || 'AF';
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     const type = tokenMeta?.type;
-    removeAuthToken();
+    try {
+      signOut();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : 'Unable to sign out',
+      );
+      return;
+    }
     router.push(type === 'member' ? '/login' : '/org/login');
   };
 
@@ -75,7 +83,7 @@ export function NavUser({
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+            className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-56 rounded-lg"
             side={isMobile ? 'bottom' : 'right'}
             align="end"
             sideOffset={4}

@@ -14,8 +14,8 @@ export const UserSchema = z.object({
 });
 
 export const LoginSchema = z.object({
-  passcode: z.string().min(6, 'Passcode must be at least 6 characters'),
-  identifier: z.string().min(1, 'Email or Phone is required'),
+  passcode: z.string().min(8, 'Password must be at least 8 characters'),
+  identifier: z.string().email('Enter a valid email address'),
 });
 
 export const MemberVerificationSchema = z.object({
@@ -33,7 +33,8 @@ export const OrgLoginSchema = z.object({
       /^[a-z0-9-]+$/,
       'Slug can only contain lowercase letters, numbers, and hyphens',
     ),
-  passcode: z.string().min(4, 'Passcode must be at least 4 characters'),
+  email: z.string().email('Enter a valid administrator email address'),
+  passcode: z.string().min(8, 'Password must be at least 8 characters'),
 });
 
 export const OrgVerificationSchema = z.object({

@@ -20,8 +20,8 @@ export default function PlatformLayout({
           <DemoModeBanner />
           <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b px-6">
             <div className="flex items-center gap-2">
-              <SidebarTrigger className="-ml-1" />
-              <Separator orientation="vertical" className="mr-2 h-4" />
+              <SidebarTrigger className="-ml-1 hidden md:inline-flex" />
+              <Separator orientation="vertical" className="mr-2 hidden h-4 md:block" />
               <span className="text-sm font-semibold text-zinc-900">
                 AFLOFI Platform Administration
               </span>

@@ -6,7 +6,7 @@ import {
   UpdateMemberPermissionsValues,
   UpdateMemberStatusValues,
 } from '@/lib/schemas/index.schema';
-import { PaginatedData, PaginatedResponse, ApiResponse } from '@/types/api';
+import { PaginatedData, ApiResponse } from '@/types/api';
 
 export const createMember = async (
   values: CreateMemberFormValues,
@@ -27,13 +27,29 @@ export const findAllMembers = async (
   limit = 10,
 ): Promise<PaginatedData<Member>> => {
   try {
-    const { data } = await apiClient.get<PaginatedResponse<Member>>(
-      '/members',
-      {
-        params: { page, limit },
-      },
-    );
-    return data.data;
+    const { data } = await apiClient.get<
+      ApiResponse<PaginatedData<Member> | Member[]>
+    >('/members', {
+      params: { page, limit },
+    });
+    const members = data.data;
+
+    if (!Array.isArray(members)) return members;
+
+    const total = members.length;
+    const start = (page - 1) * limit;
+    const pageData = members.slice(start, start + limit);
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      data: pageData,
+      total,
+      totalPages,
+      page,
+      limit,
+      hasNext: page < totalPages,
+      hasPrevious: page > 1 && start < total,
+    };
   } catch (error) {
     throw error;
   }

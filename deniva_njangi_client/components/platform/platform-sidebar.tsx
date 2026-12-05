@@ -26,8 +26,9 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from '@/components/ui/sidebar';
-import { getPlatformMeta, removeAuthToken } from '@/services/auth';
+import { getPlatformMeta, signOut } from '@/services/auth';
 import Image from 'next/image';
+import { toast } from 'sonner';
 
 const platformNav = [
   { title: 'Overview', url: '/platform', icon: ChartBar },
@@ -47,13 +48,24 @@ export function PlatformSidebar({
   const router = useRouter();
   const meta = getPlatformMeta();
 
-  const handleLogout = () => {
-    removeAuthToken();
+  const handleLogout = async () => {
+    try {
+      signOut();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : 'Unable to sign out',
+      );
+      return;
+    }
     router.push('/platform/login');
   };
 
   return (
-    <Sidebar collapsible="icon" {...props}>
+    <Sidebar
+      collapsible="icon"
+      mobileItems={[platformNav[0], platformNav[1], platformNav[3]]}
+      {...props}
+    >
       <SidebarHeader className="bg-sidebar border-sidebar-border sticky top-0 z-50 border-b px-3 py-3">
         <Link href="/platform" className="flex items-center gap-2.5">
           <Image

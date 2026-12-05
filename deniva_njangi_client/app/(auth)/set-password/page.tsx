@@ -1,220 +1,174 @@
 'use client';
 
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  PasswordResetRequestSchema,
-  PasswordResetVerifySchema,
-  PasswordResetRequestValues,
-  PasswordResetVerifyValues,
-} from '@/lib/schemas/auth.schema';
-import { useAuthMutations } from '@/hooks/use-auth-mutations';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AuthLayout } from '@/components/auth-layout';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Mail, Key, Eye, EyeOff, ArrowLeft, Lock } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  getNeonAuthErrorMessage,
+  requestNeonAuthPasswordReset,
+  resetNeonAuthPassword,
+} from '@/services/auth';
 
-export default function SetPasswordPage() {
+function PasswordResetForm() {
   const router = useRouter();
-  const [step, setStep] = useState<'request' | 'verify'>('request');
-  const [showPassword, setShowPassword] = useState(false);
+  const searchParams = useSearchParams();
+  const organizationSlug = searchParams.get('slug');
+  const signInHref =
+    searchParams.get('context') === 'platform'
+      ? '/platform/login'
+      : organizationSlug
+        ? `/org/login?slug=${encodeURIComponent(organizationSlug)}`
+        : '/org/login';
+  const [email, setEmail] = useState('');
+  const [otp, setOtp] = useState('');
+  const [password, setPassword] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [isPending, setIsPending] = useState(false);
 
-  const { useRequestPasswordOtp, useSetPassword } = useAuthMutations();
-  const requestOtpMutation = useRequestPasswordOtp();
-  const setPasswordMutation = useSetPassword();
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError('');
+    setMessage('');
+    setIsPending(true);
 
-  const requestForm = useForm<PasswordResetRequestValues>({
-    resolver: zodResolver(PasswordResetRequestSchema),
-    defaultValues: {
-      identifier: '',
-    },
-  });
+    try {
+      if (otpSent) {
+        await resetNeonAuthPassword(
+          email.trim().toLowerCase(),
+          otp.trim(),
+          password,
+        );
+        router.replace(signInHref);
+        return;
+      }
 
-  const verifyForm = useForm<PasswordResetVerifyValues>({
-    resolver: zodResolver(PasswordResetVerifySchema),
-    defaultValues: {
-      identifier: '',
-      code: '',
-      password: '',
-    },
-  });
-
-  const onRequestSubmit = (values: PasswordResetRequestValues) => {
-    requestOtpMutation.mutate(values, {
-      onSuccess: () => {
-        setStep('verify');
-        verifyForm.setValue('identifier', values.identifier);
-      },
-    });
+      await requestNeonAuthPasswordReset(email.trim().toLowerCase());
+      setOtpSent(true);
+      setMessage(
+        'If an account exists for that email, a password reset code has been sent. Check your inbox and spam folder.',
+      );
+    } catch (requestError) {
+      setError(
+        getNeonAuthErrorMessage(
+          requestError,
+          'Unable to process the password reset request.',
+        ),
+      );
+    } finally {
+      setIsPending(false);
+    }
   };
 
-  const onVerifySubmit = (values: PasswordResetVerifyValues) => {
-    setPasswordMutation.mutate(values, {
-      onSuccess: () => {
-        router.push('/login');
-      },
-    });
-  };
-
-  const togglePasswordVisibility = () => {
-    setShowPassword(!showPassword);
+  const handleResendCode = async () => {
+    setError('');
+    setMessage('');
+    setIsPending(true);
+    try {
+      await requestNeonAuthPasswordReset(email.trim().toLowerCase());
+      setMessage(
+        'If an account exists for that email, a new password reset code has been sent.',
+      );
+    } catch (requestError) {
+      setError(
+        getNeonAuthErrorMessage(
+          requestError,
+          'Unable to send a password reset code.',
+        ),
+      );
+    } finally {
+      setIsPending(false);
+    }
   };
 
   return (
     <AuthLayout
-      title={step === 'request' ? 'Set your password' : 'Verify your identity'}
+      title={otpSent ? 'Enter your reset code' : 'Reset your password'}
       subtitle={
-        step === 'request'
-          ? 'Enter your email or phone to receive a verification code.'
-          : 'Enter the code sent to you and choose a new password.'
+        otpSent
+          ? 'Enter the one-time code sent to your email and choose a new password.'
+          : "We'll email you a one-time password reset code."
       }
     >
-      <div className="w-full space-y-6">
-        <div className="flex flex-col space-y-2 text-center">
-          <div className="mb-2 flex justify-start">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8"
-              onClick={() =>
-                step === 'verify' ? setStep('request') : router.push('/login')
-              }
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-
-        {step === 'request' ? (
-          <Form {...requestForm}>
-            <form
-              onSubmit={requestForm.handleSubmit(onRequestSubmit)}
-              className="space-y-4"
-            >
-              <FormField
-                control={requestForm.control}
-                name="identifier"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Email or Phone</FormLabel>
-                    <FormControl>
-                      <div className="relative">
-                        <Mail className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
-                        <Input
-                          placeholder="member@example.com"
-                          className="h-10 py-1 pl-10 text-sm"
-                          {...field}
-                          autoComplete="username"
-                        />
-                      </div>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+      <form onSubmit={handleSubmit} className="w-full space-y-5">
+        {otpSent ? (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor="reset-otp">Email verification code</Label>
+              <Input
+                id="reset-otp"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                required
+                value={otp}
+                onChange={(event) => setOtp(event.target.value)}
               />
-              <Button
-                type="submit"
-                className="h-10 w-full font-bold"
-                disabled={requestOtpMutation.isPending}
-              >
-                {requestOtpMutation.isPending ? 'Sending...' : 'Get OTP'}
-              </Button>
-            </form>
-          </Form>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-password">New password</Label>
+              <Input
+                id="new-password"
+                type="password"
+                autoComplete="new-password"
+                minLength={8}
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </div>
+          </>
         ) : (
-          <Form {...verifyForm}>
-            <form
-              onSubmit={verifyForm.handleSubmit(onVerifySubmit)}
-              className="space-y-6"
-            >
-              <FormField
-                control={verifyForm.control}
-                name="code"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Verification Code</FormLabel>
-                    <FormControl>
-                      <div className="relative">
-                        <Lock className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
-                        <Input
-                          placeholder="Enter code"
-                          className="h-10 py-1 pl-10 text-sm"
-                          type="password"
-                          {...field}
-                          autoComplete="off"
-                        />
-                      </div>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={verifyForm.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>New Password</FormLabel>
-                    <FormControl>
-                      <div className="relative">
-                        <Key className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
-                        <Input
-                          type={showPassword ? 'text' : 'password'}
-                          placeholder="******"
-                          className="h-10 py-1 pr-10 pl-10 text-sm"
-                          {...field}
-                          autoComplete="new-password"
-                        />
-                        <button
-                          type="button"
-                          onClick={togglePasswordVisibility}
-                          className="absolute top-1/2 right-3 -translate-y-1/2 text-gray-500 hover:text-gray-700"
-                        >
-                          {showPassword ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </button>
-                      </div>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={verifyForm.control}
-                name="identifier"
-                render={({ field }) => <input type="hidden" {...field} />}
-              />
-
-              <div className="flex flex-col gap-2 pt-2">
-                <Button
-                  type="submit"
-                  className="h-10 w-full font-bold"
-                  disabled={setPasswordMutation.isPending}
-                >
-                  {setPasswordMutation.isPending
-                    ? 'Setting Password...'
-                    : 'Set Password'}
-                </Button>
-              </div>
-            </form>
-          </Form>
+          <div className="space-y-2">
+            <Label htmlFor="reset-email">Email address</Label>
+            <Input
+              id="reset-email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </div>
         )}
-      </div>
+        {message && <p className="text-sm text-green-700">{message}</p>}
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        <Button type="submit" className="w-full" disabled={isPending}>
+          {isPending
+            ? 'Please wait...'
+            : otpSent
+              ? 'Update password'
+              : 'Send reset code'}
+        </Button>
+        {otpSent && (
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            disabled={isPending}
+            onClick={handleResendCode}
+          >
+            Resend code
+          </Button>
+        )}
+        <p className="text-center text-sm text-muted-foreground">
+          <Link href={signInHref} className="text-primary hover:underline">
+            Back to sign in
+          </Link>
+        </p>
+      </form>
     </AuthLayout>
+  );
+}
+
+export default function SetPasswordPage() {
+  return (
+    <Suspense>
+      <PasswordResetForm />
+    </Suspense>
   );
 }

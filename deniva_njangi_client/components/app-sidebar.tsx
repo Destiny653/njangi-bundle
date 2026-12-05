@@ -85,7 +85,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   ];
 
   return (
-    <Sidebar collapsible="icon" {...props}>
+    <Sidebar
+      collapsible="icon"
+      mobileItems={[navOperations[0], navOperations[2], navOperations[3]]}
+      {...props}
+    >
       <SidebarHeader className="bg-sidebar border-sidebar-border sticky top-0 z-50 border-b">
         <TeamSwitcher teams={teams} />
 

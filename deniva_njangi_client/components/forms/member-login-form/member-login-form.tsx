@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { LoginSchema, LoginFormValues } from '@/lib/schemas/index.schema';
@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import Link from 'next/link';
 import {
   Card,
   CardContent,
@@ -23,22 +24,8 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
-import Link from 'next/link';
-import { DemoAccessCard } from '@/components/auth/demo-access-card';
 
-export interface MemberLoginPrefill {
-  identifier: string;
-  passcode: string;
-  nonce: number;
-}
-
-export function MemberLoginForm({
-  showDemoCard = true,
-  prefill,
-}: {
-  showDemoCard?: boolean;
-  prefill?: MemberLoginPrefill | null;
-}) {
+export function MemberLoginForm() {
   const { useMemberLogin } = useAuth();
   const loginMutation = useMemberLogin();
   const [showPasscode, setShowPasscode] = useState(false);
@@ -51,13 +38,6 @@ export function MemberLoginForm({
     },
   });
 
-  useEffect(() => {
-    if (prefill) {
-      form.setValue('identifier', prefill.identifier);
-      form.setValue('passcode', prefill.passcode);
-    }
-  }, [form, prefill]);
-
   const onSubmit = (values: LoginFormValues) => {
     loginMutation.mutate(values);
   };
@@ -69,7 +49,7 @@ export function MemberLoginForm({
           Member Login
         </CardTitle>
         <CardDescription className="text-sm text-gray-500">
-          Enter your email/phone and passcode to access your account
+          Enter your Neon Auth email and password to access your account
         </CardDescription>
       </CardHeader>
       <CardContent className="px-0">
@@ -82,13 +62,15 @@ export function MemberLoginForm({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel className="text-sm font-medium text-gray-700">
-                      Email or Phone
+                      Email
                     </FormLabel>
                     <FormControl>
                       <div className="relative">
                         <Mail className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
                         <Input
                           placeholder="member@example.com"
+                          type="email"
+                          autoComplete="username"
                           className="focus:border-primary h-10 border-zinc-200 bg-zinc-50 pr-4 pl-10 text-sm transition-all focus:bg-white focus:ring-0"
                           {...field}
                         />
@@ -104,13 +86,14 @@ export function MemberLoginForm({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel className="text-sm font-medium text-gray-700">
-                      Passcode
+                      Password
                     </FormLabel>
                     <FormControl>
                       <div className="relative">
                         <Lock className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
                         <Input
                           type={showPasscode ? 'text' : 'password'}
+                          autoComplete="current-password"
                           placeholder="••••••••"
                           className="focus:border-primary h-10 border-zinc-200 bg-zinc-50 pr-4 pl-10 text-sm transition-all focus:bg-white focus:ring-0"
                           {...field}
@@ -148,26 +131,20 @@ export function MemberLoginForm({
                 'Login'
               )}
             </Button>
-            <div className="mt-4 text-center text-sm">
+            <div className="text-center text-sm">
               <Link
                 href="/set-password"
                 className="text-primary font-medium hover:underline"
               >
-                Set Password
+                Forgot password?
+              </Link>
+              <span className="mx-2 text-muted-foreground">|</span>
+              <Link href="/signup" className="text-primary font-medium hover:underline">
+                Create account
               </Link>
             </div>
           </form>
         </Form>
-
-        {showDemoCard && (
-          <DemoAccessCard
-            currentContext="member"
-            onFillCredentials={(acc) => {
-              form.setValue('identifier', acc.email);
-              form.setValue('passcode', acc.password);
-            }}
-          />
-        )}
       </CardContent>
     </Card>
   );

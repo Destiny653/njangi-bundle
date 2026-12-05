@@ -57,9 +57,10 @@ export function OrgSettingsStep() {
 
     createOrgMutation.mutate(finalData, {
       onSuccess: (response) => {
-        reset(); // Clear the store
-        const loginUrl = `/org/login?slug=${encodeURIComponent(response.organisation.slug)}`;
-        router.push(loginUrl);
+        const signupParams = new URLSearchParams({
+          orgSlug: response.organisation.slug,
+        });
+        router.push(`/signup?${signupParams.toString()}`);
       },
     });
   };

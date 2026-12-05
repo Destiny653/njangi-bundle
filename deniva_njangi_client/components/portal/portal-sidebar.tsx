@@ -107,7 +107,30 @@ export function PortalSidebar({
   };
 
   return (
-    <Sidebar collapsible="icon" {...props}>
+    <Sidebar
+      collapsible="icon"
+      mobileItems={[
+        {
+          title: 'Overview',
+          url: `/portal/${orgId}/dashboard?tab=overview`,
+          icon: House,
+          isActive: false,
+        },
+        {
+          title: 'Accounts',
+          url: `/portal/${orgId}/dashboard?tab=accounts`,
+          icon: Wallet,
+          isActive: false,
+        },
+        {
+          title: 'Savings',
+          url: `/portal/${orgId}/dashboard?tab=savings`,
+          icon: PiggyBank,
+          isActive: false,
+        },
+      ]}
+      {...props}
+    >
       <SidebarHeader className="bg-sidebar border-sidebar-border sticky top-0 z-50 border-b">
         <TeamSwitcher teams={teams} />
       </SidebarHeader>
